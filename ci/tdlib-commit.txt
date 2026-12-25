@@ -1,0 +1,6 @@
+# Optional: pin the upstream TDLib commit for reproducible builds and stable caches.
+# Put ONE full 40-character commit SHA on a line of its own (lines starting with # are ignored).
+# The GitHub workflow and GitLab variable TD_COMMIT_PIN already pin:
+# ba53e6aefe05047ca11c476bfad519c5d580e7d5
+# Leave this file without a bare SHA so the local mock CI tests can use their own upstream.
+# After a successful pipeline you may freeze a different SHA here; that overrides "head".

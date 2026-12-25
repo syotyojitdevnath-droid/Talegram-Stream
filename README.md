@@ -1,0 +1,213 @@
+# Talegram Stream
+
+Android app (package `com.dream.app`, version **1.0.0** / versionCode **3**) that streams channel video and photos through TDLib. The visible name is Talegram Stream. The Gradle project name stays `Dream` so the existing CI identity checks still match.
+
+The interactive preview in this workspace is a **layout review with sample channels**. It is not connected to Telegram. The installable app is the Android project in this tree. No APK was produced here: this machine has no Android SDK, NDK, or Gradle wrapper run.
+
+Developer credit on the unlock screen only: “Develop By Syotyojit Dev Nath Ovi”. App info: “Developed By Syotyojit Dev Nath Ovi”, then “With help from Grok AI, ChatGPT & Claude”, then https://github.com/syotyojitdevnath-droid.
+
+The launcher icon is an original mark (mint ring, gold play). The master ZIP did not contain an official logo, so none is claimed.
+
+## What changed from the Dream baseline
+
+Bottom navigation is My Channels, Open Link, and Settings. Open Link is only the title, a rounded field, and Search. Cache, hidden channels, and logout live in Settings. PIN and biometric are off until the user turns them on. Screenshots are allowed unless Background Security is on, and then `FLAG_SECURE` is set only while the app is paused. Video uses a TextureView and swipe up/down moves through the current list. Downloads are user-started and go to a chosen folder, MediaStore (`Movies`/`Pictures`/`TalegramStream`), or app storage. See `FEATURES.md` and `BUILD_REPORT.md`.
+
+TDLib stays pinned to `ba53e6aefe05047ca11c476bfad519c5d580e7d5` by the GitHub workflow (`REQ_COMMIT`) and GitLab (`TD_COMMIT_PIN`). `ci/tdlib-commit.txt` is comments only, so the local mock tests can still use their own upstream. Do not commit `td/`, `jniLibs`, or generated `org.drinkless` sources.
+
+## CI status (this tree)
+
+`bash ci/tests/run-tests.sh` is the local mock suite. It does **not** compile TDLib and does **not** mean a phone install worked. The result of the last run is in `TEST_REPORT.md`.
+
+The layout-review web preview lives in `preview/`. It is not the installable app.
+
+GitHub Actions, once you push this tree yourself, uploads:
+
+- `Talegram-Stream-debug-apk` from the APK job
+- `Talegram-Stream-source` (`dist/Talegram-Stream-source.zip` plus its `.sha256`)
+
+Nothing has been pushed. GitLab backup was not deleted or disabled.
+
+---
+
+# Dream (original CI notes)
+
+Android app (Kotlin, Jetpack Compose) that streams videos and photos from Telegram channels without
+downloading them. Package `com.dream.app`, native library TDLib (`libtdjni.so`, arm64-v8a only).
+
+The paragraphs below are the original CI notes. They still describe the pipeline. Where they say the app source was not changed, that is **no longer true**: the Talegram Stream UI and settings were added on top of the same TDLib login, streaming, and logout path.
+
+
+> **Honest status.** Everything below was checked by 114 local tests (`docs/TEST-RESULTS.md`), YAML/shell/ZIP validation
+> and a static project-configuration check. These are **static and mock-based tests**:
+> * The "official layout" tests use a fixture written by hand from a compatibility audit
+>   (`ci/tests/fixtures/README.md`). They are **not copies of the official TDLib files**. The build sandbox has no network
+>   and GitHub blob pages are blocked for tools, so I could not read the official `build-tdlib.sh`, `build-openssl.sh` or
+>   `CMakeLists.txt` myself.
+> * CMake was not available either: `ci/tests/fakecmake.py` is a small model of the few CMake commands involved, not CMake.
+> * **No real GitLab/GitHub run, no real TDLib compilation, no real linker measurement and no device installation has happened.**
+>   **The OOM problem is NOT claimed to be solved.** It is solved only if the measured linker peak on GitLab says so.
+>
+> The real check of the patches happens in the pipeline: the `upstream-check` job runs the same patch logic against the real
+> upstream files at the pinned commit within minutes, and fails the pipeline early (with the relevant upstream lines in
+> `diag/upstream-verification.md`) if the layout differs.
+
+## Run it (GitLab)
+1. Upload everything (including `.gitlab-ci.yml` and `ci/`) to a GitLab project.
+2. Settings → CI/CD → General pipelines → *Timeout*: at least 60 minutes. Check your CI minutes quota.
+3. Run a pipeline. TDLib is built by `tdlib-chunk-1 … 6`; a chunk that reaches its time box counts as success and
+   the next job resumes. When `apk` succeeds, download `app-debug.apk` from its artifacts.
+4. If the last chunk still has not finished TDLib the pipeline turns red: **start a new pipeline**, the progress is cached.
+5. After the first success copy the TDLib commit printed by `td-resolve` into `ci/tdlib-commit.txt` to freeze it.
+
+বাংলায় সংক্ষেপে: ZIP-এর সব ফাইল GitLab-এ আপলোড করুন → Pipeline চালান → `apk` জব শেষ হলে Artifacts থেকে APK নামান।
+শেষ chunk-এও TDLib শেষ না হলে নতুন pipeline চালান, অগ্রগতি ক্যাশে আছে।
+
+## Pipeline
+
+```
+td-resolve -> upstream-check -> tdlib-chunk-1 -> ... -> tdlib-chunk-6 -> apk
+```
+
+| Job | What it does |
+|---|---|
+| `td-resolve` | Pins ONE upstream TDLib commit for the whole pipeline (`ci/tdlib-commit.txt`, else `TD_COMMIT_PIN`, else upstream HEAD) and passes it on (dotenv). |
+| `upstream-check` | Runs the real patch logic on the real upstream files of the pinned commit (a few minutes). Writes `diag/patch-status.md` and `diag/upstream-verification.md`. Chunk 1 waits for it. |
+| `tdlib-chunk-N` | Setup, then (a) use the completed-output cache, or (b) verify a finished build, or (c) compile one time-boxed chunk. |
+| `apk` | Validates the project identity, installs Gradle 8.9 (sha256 verified), prepares the SDK, builds `assembleDebug`, verifies the APK. |
+
+Every chunk job also runs `ci/scripts/report.sh` in `after_script`, so even a failed or OOM job leaves `diag/report.md`.
+
+## Linker memory (the 7.6 GB `ld` problem)
+
+**Probable cause** (inferred from the symptom, not measured by me): upstream builds `libtdjni.so` with link-time
+optimisation; the final link then holds the whole library's intermediate code in one linker process.
+
+| Measure | Setting | Effect / risk |
+|---|---|---|
+| LTO off | `TD_LTO=off` (default) | `-flto` is removed from the effective Android build configuration; other flags such as `-Oz` stay. Same API and behaviour; larger and slightly less optimised library. `thin` keeps upstream behaviour. |
+| lld flags | `--threads=<TD_LINK_THREADS>` (1), `--strip-debug` (`--thinlto-jobs` in `thin` mode) | Appended to `CMAKE_SHARED_LINKER_FLAGS`. JNI symbols are untouched (checked, see below). |
+| Compile jobs | `TD_NINJA_JOBS=auto` | min(cores, available memory / 2 GB); cgroup limit respected; passed as `cmake --build ... --parallel N`. |
+| One ABI | arm64-v8a | `for ABI in $ABIS ;` becomes `for ABI in ${TD_ABI:-$ABIS} ;` in both scripts. |
+| Intermediate files | pruned after a finished build | Cache shrinks; only the library and sources stay. |
+
+**How the upstream files are patched (official layout).** Every edit is made only after the exact text is found; otherwise the job
+stops with the reason. `diag/patch-status.md` lists every edit as APPLIED / already patched / UNAVAILABLE / FAILED.
+
+1. `build-openssl.sh` and `build-tdlib.sh`: the ABI loop (`for ABI in $ABIS ;`, or an older hard-coded list) is made controllable.
+2. `build-tdlib.sh`: the single line `cmake --build . --target tdjni` gets `time -v` (peak memory) and `--parallel N`, and the
+   guard `check-effective-flags.sh` is inserted in front of it. Exactly one such line must exist.
+3. `example/android/CMakeLists.txt`: a block is inserted after each line that adds `-flto` (so it takes effect before the TDLib
+   sources are added). With `TD_LTO=off` it removes `-flto` from the C/C++/linker flag variables and turns IPO off; it also
+   appends the lld flags. A `-flto` that is not a single-line `set()`/`string()` makes the patch fail.
+4. **Effective-configuration guard.** Right before compiling, `check-effective-flags.sh` scans the generated `CMakeCache.txt`,
+   `build.ninja`, `flags.make` and `link.txt`. With `TD_LTO=off`, any remaining LTO flag (from any source, including ones the patch
+   cannot see) **stops the build** with the offending lines; LTO is never reported as disabled unless this check passed.
+   If no generated build file exists, it also refuses ("cannot verify").
+5. Older/fork layouts (`ninja install`, LTO options inside `build-tdlib.sh`) are still supported, but the effective LTO state is
+   then **not verified** (reported as such in the summary).
+
+**OpenSSL recovery.** I could not inspect the official `build-openssl.sh`, so recovery does not depend on its behaviour. A build is
+trusted only if our completion marker (with the build identity) exists. Otherwise everything in `example/android` that was not there
+before the first OpenSSL attempt, and the destination directory, is deleted and OpenSSL is rebuilt. The tests use a strict stand-in
+script that refuses an existing destination.
+
+Debug symbols: the upstream build type is `RelWithDebInfo`, so objects can carry debug info; `--strip-debug` is applied at link time
+and `diag/` prints every debug-related setting found in the upstream script.
+
+**Measurement.** `ninja` runs under `/usr/bin/time -v`: it reports the largest single process (the linker during
+the final link). It appears in the job summary (`largest single process`), in `diag/ninja-peak-chunkN.txt` and in
+`diag/report.md`. A sampler records memory and top processes every 10 s (`diag/monitor.log`); kernel OOM events are
+counted before/after each chunk. Reducing threads alone is not claimed to be a fix: look at the measured peak.
+
+**NDK linker.** The NDK's own `ld.lld` is used (the upstream toolchain file selects it). `td.sh sdk` prints its path and
+version and warns if the NDK has no lld.
+
+## Native library verification (export and APK)
+
+`libtdjni.so` must be an **AArch64** ELF and export **`JNI_OnLoad`**
+(TDLib registers the Java methods from there; individual `Java_org_drinkless_*` exports are not required).
+(so stripping cannot silently remove them), and every library it needs (`readelf -d` NEEDED) must be an Android system
+library or bundled next to it. `TdApi.java` / `Client.java` must define their classes. The APK check repeats this on the
+packaged library and additionally verifies: file exists and is not empty, valid zip, only `lib/arm64-v8a`, package
+`com.dream.app`, versionCode/versionName from `app/build.gradle.kts`, minSdk 26, targetSdk 34, declared native code,
+and a valid signature (`apksigner verify`). **Installing on a device is not done in CI.**
+
+## Caches and checkpoints
+
+| Cache | Path | Key (GitLab) | Content |
+|---|---|---|---|
+| Source + native checkpoint | `td/` | `tdlib-work-<ABI>-cfg2-lto<mode>-<pin>` | TDLib source and Ninja build directories. One directory on purpose: Ninja uses timestamps, so sources and objects must come back together. The SDK is not inside (symlink to `/opt/td-sdk`). |
+| Completed output | `tdlib-out/` | `tdlib-final-<ABI>-cfg2-lto<mode>-<pin>` | Java bindings + `libtdjni.so` + identity file (a few tens of MB). A later pipeline can skip TDLib completely. |
+| Gradle | `.gradle/caches`, `.gradle/wrapper` | `gradle-8.9-<hash of the 3 Gradle files>` | Dependencies. |
+
+* **Identity.** Each cache stores `commit + ABI + NDK + hash(config)` (config: STL, min SDK, OpenSSL/CMake versions, LTO mode,
+  patch version). A mismatch, an incomplete restore, a missing `.git` or a stale "complete" marker makes the job **discard**
+  the cache and say why. GitLab's `cache:key` cannot be computed inside a script, so the key contains ABI, config version,
+  LTO mode and the pin, and the exact commit/NDK identity is verified at run time. GitHub uses fully dynamic keys.
+* **Resume.** Ninja continues from existing objects. A finished build is never recompiled: later chunks go straight to export.
+* **Time safety.** Chunk length = min(`TD_CHUNK_MINUTES`, job timeout − elapsed − `TD_SAVE_MARGIN_MIN`). With a 60-minute
+  job, 8 minutes of margin remain for the cache upload. The real maximum job time on your plan was not verified.
+* **Limits.** GitLab cache is best-effort; a hard-killed job cannot upload its cache; the final link cannot be resumed
+  (it restarts). `td/` of an unfinished build can be large; the SDK and Gradle downloads are never part of it.
+
+## Environment-variable flow
+
+Values are written to `.ci/td.env` and reloaded by every `td.sh` command, so a step cannot fail with an unexplained
+"variable is not set"; a missing one produces `Required variable(s) not set: … Run 'td.sh setup'`.
+Step outputs go to `$GITHUB_OUTPUT` (GitHub) and `$GITLAB_OUTPUT_FILE` (default `.ci/gitlab-output`). Between GitLab jobs
+only the resolved commit travels (dotenv `TD_COMMIT`, mapped to `TD_COMMIT_INPUT` by `gitlab-env.sh`).
+`bash ci/scripts/td.sh audit-env` prints every variable with state, origin and value:
+
+| Variable | Set by | Used by |
+|---|---|---|
+| `TD_COMMIT_PIN`, `TD_ABI`, `TD_LTO`, `TD_CHUNK_MINUTES`, `TD_SAVE_MARGIN_MIN`, `TD_LAST_CHUNK` | `.gitlab-ci.yml` variables / project settings | all |
+| `TD_COMMIT` | `td-resolve` (dotenv), then `td.sh resolve` | cache identity, adopt |
+| `TD_COMMIT_INPUT` | `gitlab-env.sh` | `td.sh resolve` |
+| `ABI` | internal to `td.sh` (from `TD_ABI`; the upstream scripts use `ABI` as their own loop variable) | checks |
+| `TD_NDK_EXPECTED`, `TD_IDENTITY` | `td.sh resolve` | paths, adopt, final-valid |
+| `TD_SDK`, `TD_NDK`, `TD_OPENSSL` | `td.sh paths` (read from upstream `check-environment.sh`) | sdk, openssl, chunk, android-sdk.sh |
+| `TD_NINJA_JOBS`, `TD_LINK_THREADS` | `td.sh params` | chunk (patched upstream script) |
+| `CHUNK_MINUTES` | optional override of `TD_CHUNK_MINUTES` | chunk |
+| `DIAG_DIR` | variables (default `diag`) | diag/report scripts |
+| `GITLAB_OUTPUT_FILE` | optional (default `.ci/gitlab-output`) | step outputs |
+| `JOB_START_EPOCH`, `JOB_TIMEOUT_MIN` | `gitlab-env.sh` (from `CI_JOB_STARTED_AT`, `CI_JOB_TIMEOUT`) | chunk time budget |
+
+## Variables you may change
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TD_COMMIT_PIN` / `ci/tdlib-commit.txt` | `head` / empty | Pin a full 40-char TDLib SHA. |
+| `TD_LTO` | `off` | `off` or `thin`. |
+| `TD_NINJA_JOBS` | `auto` | Compile jobs. |
+| `TD_LINK_THREADS` | `1` | lld threads in the final link. |
+| `TD_CHUNK_MINUTES` | `40` | Compile time per chunk (shortened to fit the job timeout). |
+
+## Project settings to check
+* Job timeout (chunk jobs request `timeout: 60m`; the effective limit is also bounded by project and runner settings, which I could not check).
+* Monthly CI minutes quota: a cold TDLib build can take hours of runner time.
+* Runner: designed for 2 vCPU / ~8 GB; disk use stays well below 23 GB (SDK and NDK are outside the cache).
+
+## Files
+| Path | Purpose |
+|---|---|
+| `.gitlab-ci.yml`, `.github/workflows/build.yml` | Pipelines (same scripts) |
+| `ci/scripts/td.sh` | params, setup (resolve/adopt/patch/paths), sdk, openssl, chunk, export, final-valid, prune, doctor, audit-env |
+| `ci/scripts/native-check.sh` | AArch64 / JNI symbols / NEEDED checks |
+| `ci/scripts/diag.sh`, `report.sh` | Memory, disk, OOM diagnostics; `diag/report.md` |
+| `ci/scripts/deps.sh`, `gradle.sh`, `android-sdk.sh` | Dependencies, Gradle 8.9 (checksum), SDK licences + android-34 |
+| `ci/scripts/gitlab-*.sh` | GitLab job wrappers |
+| `ci/scripts/validate-project.sh`, `verify-apk.sh`, `check-package.sh` | Project, APK and ZIP checks |
+| `ci/scripts/check-effective-flags.sh` | LTO guard on the generated build files |
+| `ci/tests/run-tests.sh`, `ci/tests/fixtures/`, `ci/tests/fakecmake.py` | 114 local tests (mock + hand-written official-layout fixture + CMake model) |
+| `ci/tdlib-commit.txt` | Optional commit pin |
+| `docs/DEPENDENCIES.md`, `docs/TEST-RESULTS.md` | Versions; recorded test results |
+
+## Not verified yet (only a real pipeline can show)
+* That the real upstream `build-tdlib.sh`, `build-openssl.sh` and `CMakeLists.txt` match the layout described in the audit. The `upstream-check` job answers this within minutes on the first pipeline.
+* That CMake really removes `-flto` the way the model does (the guard checks the real generated files before compiling).
+* How the real upstream `build-openssl.sh` reacts to an existing destination (recovery does not depend on it, but it was not observed).
+* The real peak memory of the final link with `TD_LTO=off` and `thin`.
+* That `fetch-sdk.sh` installs `cmdline-tools` (needed for `sdkmanager`), and what job timeout and CI minutes your plan allows.
+* That the app's Kotlin code compiles against the TDLib built from upstream master.
+* GitLab cache behaviour for a large `td/` directory on SaaS runners.
+* Installing the APK on a real device or emulator.

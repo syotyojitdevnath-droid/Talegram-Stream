@@ -1,0 +1,228 @@
+# Dream - GitLab CI/CD (GitLab SaaS Linux runners: 2 vCPU, ~8 GB RAM)
+#
+# Pipeline:  td-resolve -> upstream-check -> tdlib-chunk-1 ... tdlib-chunk-6 -> apk
+#   * td-resolve    pins ONE upstream TDLib commit for the whole pipeline
+#   * upstream-check runs the real patch logic against the real upstream files (minutes, fails early on a layout mismatch)
+#   * tdlib-chunk-N resumable, time-boxed TDLib builds (the work directory is cached between jobs and pipelines)
+#   * apk           builds and verifies the Debug APK
+# Chunks after a finished build only verify and exit (about a minute each).
+# Read README.md before the first run (project settings, CI minutes, limitations).
+
+stages:
+  - prepare
+  - tdlib-1
+  - tdlib-2
+  - tdlib-3
+  - tdlib-4
+  - tdlib-5
+  - tdlib-6
+  - apk
+
+workflow:
+  auto_cancel:
+    on_new_commit: none          # a new push never cancels a build that is already running
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - when: always
+
+default:
+  image: eclipse-temurin:17-jdk-jammy     # Java 17 on Ubuntu 22.04 (official image)
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - scheduler_failure
+  interruptible: false
+
+variables:
+  # ---- what to build
+  TD_ABI: "arm64-v8a"
+  TD_COMMIT_PIN: "ba53e6aefe05047ca11c476bfad519c5d580e7d5"
+  # ---- memory control (see README, "Linker memory")
+  TD_LTO: "off"                  # off = no link-time optimisation (no giant link step); thin = upstream behaviour
+  TD_NINJA_JOBS: "auto"          # compile jobs: number, or auto = min(cores, available memory / 2 GB)
+  TD_LINK_THREADS: "1"           # lld threads during the final link
+  # ---- time boxing (job timeout below must not exceed what your project/runner allows)
+  TD_CHUNK_MINUTES: "40"
+  TD_SAVE_MARGIN_MIN: "8"
+  TD_LAST_CHUNK: "6"
+  GRADLE_VERSION: "8.9"
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  DIAG_DIR: "diag"
+  MONITOR_INTERVAL: "10"
+  # ---- faster cache and artifact archives (GitLab Runner feature flag + compression level)
+  FF_USE_FASTZIP: "true"
+  CACHE_COMPRESSION_LEVEL: "fast"
+  ARTIFACT_COMPRESSION_LEVEL: "fast"
+
+# ------------------------------------------------------------------ prepare
+td-resolve:
+  stage: prepare
+  image: alpine:3.20
+  timeout: 10m
+  script:
+    - apk add --no-cache git
+    - |
+      pin="${TD_COMMIT_PIN:-head}"
+      if [ "$pin" = "head" ] && [ -f ci/tdlib-commit.txt ]; then
+        filepin=$(grep -Eo '^[0-9a-f]{40}$' ci/tdlib-commit.txt | head -1 || true)
+        [ -z "$filepin" ] || { pin="$filepin"; echo "Commit pinned by ci/tdlib-commit.txt"; }
+      fi
+      if [ "$pin" = "head" ]; then
+        sha=$(git ls-remote https://github.com/tdlib/td.git HEAD | cut -f1)
+      else
+        sha="$pin"
+      fi
+      echo "$sha" | grep -Eq '^[0-9a-f]{40}$' || { echo "ERROR: not a full 40-character commit SHA: '$sha'"; exit 1; }
+      echo "TDLib commit for this pipeline: $sha"
+      echo "(to freeze it, put this SHA into ci/tdlib-commit.txt)"
+      echo "TD_COMMIT=$sha" > td.env
+  artifacts:
+    reports:
+      dotenv: td.env
+    expire_in: 1 week
+
+# Fast check (minutes): the real patch logic against the real upstream files of the pinned commit.
+upstream-check:
+  stage: prepare
+  timeout: 20m
+  needs:
+    - job: td-resolve
+      artifacts: true
+  script:
+    - bash ci/scripts/gitlab-upstream-check.sh
+  after_script:
+    - bash ci/scripts/report.sh || true
+  artifacts:
+    when: always
+    name: "upstream-check"
+    expire_in: 1 week
+    paths:
+      - diag/
+
+# ------------------------------------------------------------------ TDLib (resumable chunks)
+.tdlib-chunk:
+  timeout: 60m                    # chunk time box is limited by this (see TD_SAVE_MARGIN_MIN)
+  resource_group: dream-tdlib     # one TDLib job at a time, so two pipelines never write the cache together
+  cache:
+    # (1) source + native build checkpoint. One directory on purpose: Ninja decides what to rebuild from file
+    #     timestamps, so the sources and the object files must come back together. The SDK is NOT in it.
+    - key: "tdlib-work-${TD_ABI}-cfg4-lto${TD_LTO}-${TD_COMMIT_PIN}"
+      fallback_keys:
+        - "tdlib-work-${TD_ABI}-cfg4-lto${TD_LTO}-head"
+      paths:
+        - td/
+      when: always                # also save the partial build when the job fails
+    # (2) completed TDLib output (a few tens of MB): lets a later pipeline skip TDLib even if (1) was evicted
+    - key: "tdlib-final-${TD_ABI}-cfg4-lto${TD_LTO}-${TD_COMMIT_PIN}"
+      paths:
+        - tdlib-out/
+      when: on_success
+  script:
+    - bash ci/scripts/gitlab-tdlib-job.sh "$TD_CHUNK_NUMBER"
+  after_script:
+    - bash ci/scripts/report.sh || true      # diag/report.md: verdict (OOM / memory pressure / failure), peak memory, log tail
+  artifacts:
+    when: always
+    name: "tdlib-$CI_JOB_NAME"
+    expire_in: 1 week
+    paths:
+      - diag/
+      - tdlib-out/
+
+tdlib-chunk-1:
+  extends: .tdlib-chunk
+  stage: tdlib-1
+  needs:
+    - job: td-resolve
+      artifacts: true
+    - job: upstream-check
+      artifacts: false
+  variables:
+    TD_CHUNK_NUMBER: "1"
+
+tdlib-chunk-2:
+  extends: .tdlib-chunk
+  stage: tdlib-2
+  needs:
+    - job: td-resolve
+      artifacts: true
+    - job: tdlib-chunk-1
+      artifacts: false
+  variables:
+    TD_CHUNK_NUMBER: "2"
+
+tdlib-chunk-3:
+  extends: .tdlib-chunk
+  stage: tdlib-3
+  needs:
+    - job: td-resolve
+      artifacts: true
+    - job: tdlib-chunk-2
+      artifacts: false
+  variables:
+    TD_CHUNK_NUMBER: "3"
+
+tdlib-chunk-4:
+  extends: .tdlib-chunk
+  stage: tdlib-4
+  needs:
+    - job: td-resolve
+      artifacts: true
+    - job: tdlib-chunk-3
+      artifacts: false
+  variables:
+    TD_CHUNK_NUMBER: "4"
+
+tdlib-chunk-5:
+  extends: .tdlib-chunk
+  stage: tdlib-5
+  needs:
+    - job: td-resolve
+      artifacts: true
+    - job: tdlib-chunk-4
+      artifacts: false
+  variables:
+    TD_CHUNK_NUMBER: "5"
+
+tdlib-chunk-6:
+  extends: .tdlib-chunk
+  stage: tdlib-6
+  needs:
+    - job: td-resolve
+      artifacts: true
+    - job: tdlib-chunk-5
+      artifacts: false
+  variables:
+    TD_CHUNK_NUMBER: "6"
+
+# ------------------------------------------------------------------ APK
+apk:
+  stage: apk
+  timeout: 60m
+  needs:
+    - job: td-resolve
+      artifacts: true
+    - job: tdlib-chunk-6
+      artifacts: true
+  cache:
+    key:
+      files:
+        - build.gradle.kts
+        - app/build.gradle.kts
+      prefix: "gradle-8.9"
+    paths:
+      - .gradle/caches/
+      - .gradle/wrapper/
+  script:
+    - bash ci/scripts/gitlab-apk-job.sh
+  after_script:
+    - bash ci/scripts/report.sh || true
+  artifacts:
+    when: always
+    name: "dream-debug-apk"
+    expire_in: 30 days
+    paths:
+      - app/build/outputs/apk/debug/*.apk
+      - diag/

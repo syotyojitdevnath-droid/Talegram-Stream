@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.4.1 FATAL_ERROR)
+project(TdExample VERSION 1.0 LANGUAGES CXX C)
+
+if (CMAKE_CROSSCOMPILING AND ANDROID)
+  set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -flto -Oz")
+endif()
+
+add_subdirectory(${TD_DIR} td)

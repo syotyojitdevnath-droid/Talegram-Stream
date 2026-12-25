@@ -1,0 +1,360 @@
+name: Build Talegram Stream APK
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      td_commit:
+        description: "Pin an exact upstream TDLib commit (40-char SHA). Empty = current upstream HEAD"
+        required: false
+        default: ""
+      ninja_jobs:
+        description: "Parallel compile jobs for TDLib: a number, or auto (CPU cores, limited by memory)"
+        required: false
+        default: "auto"
+      link_threads:
+        description: "lld link threads during the final link (0 = use the safe default of 1)"
+        required: false
+        default: "0"
+      chunk_minutes:
+        description: "Minutes per resumable TDLib build chunk (3 chunks per run)"
+        required: false
+        default: "90"
+      swap_gb:
+        description: "Swap file size in GB (0 = none)"
+        required: false
+        default: "4"
+
+# Never cancel a build that is already running. A newer push waits in the queue.
+concurrency:
+  group: dream-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  JOB_TIMEOUT_MIN: "355"
+  TD_ABI: arm64-v8a
+  TD_LTO: "off"
+  DIAG_DIR: diag
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # GitHub-hosted maximum is 360 minutes
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start diagnostics and read build parameters
+        env:
+          REQ_JOBS: ${{ inputs.ninja_jobs || vars.TD_NINJA_JOBS || 'auto' }}
+          REQ_LINK: ${{ inputs.link_threads || vars.TD_LINK_THREADS || '0' }}
+          REQ_CHUNK: ${{ inputs.chunk_minutes || vars.TD_CHUNK_MINUTES || '90' }}
+          REQ_SWAP: ${{ inputs.swap_gb || vars.TD_SWAP_GB || '4' }}
+          REQ_COMMIT: ${{ inputs.td_commit || vars.TD_COMMIT || 'ba53e6aefe05047ca11c476bfad519c5d580e7d5' }}
+        run: |
+          echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+          export JOB_START_EPOCH=$(date +%s)
+          cores=$(nproc)
+          mem_mb=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+          # auto = one compile job per core, but at most one per ~2 GB of available memory (a heuristic, not a measured value)
+          by_mem=$(( mem_mb / 2000 )); [ "$by_mem" -lt 1 ] && by_mem=1
+          auto=$(( cores < by_mem ? cores : by_mem ))
+          if [[ "$REQ_JOBS" =~ ^[0-9]+$ ]] && [ "$REQ_JOBS" -ge 1 ]; then jobs=$REQ_JOBS; else jobs=$auto; fi
+          link=0; [[ "$REQ_LINK" =~ ^[0-9]+$ ]] && link=$REQ_LINK
+          chunk=90; [[ "$REQ_CHUNK" =~ ^[0-9]+$ ]] && [ "$REQ_CHUNK" -ge 5 ] && chunk=$REQ_CHUNK
+          swap=4; [[ "$REQ_SWAP" =~ ^[0-9]+$ ]] && swap=$REQ_SWAP
+          # three chunks plus setup and cache saves must fit inside the 355 minute job limit
+          if [ $(( chunk * 3 )) -gt 290 ]; then chunk=96; echo "::warning::chunk_minutes too large for three chunks in one job, using $chunk"; fi
+          {
+            echo "TD_NINJA_JOBS=$jobs"
+            echo "CHUNK_MINUTES=$chunk"
+            echo "SWAP_GB=$swap"
+            [ "$link" -gt 0 ] && echo "TD_LINK_THREADS=$link"
+            [ -n "$REQ_COMMIT" ] && echo "TD_COMMIT_INPUT=$REQ_COMMIT"
+          } >> "$GITHUB_ENV"
+          echo "cores=$cores available_memory=${mem_mb}MB -> ninja jobs=$jobs (requested: $REQ_JOBS), link threads=$link, chunk=${chunk}min, swap=${swap}GB"
+          bash ci/scripts/diag.sh snapshot before-build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Check build tools (installs only what is missing)
+        run: |
+          pkgs=()
+          need() { command -v "$1" >/dev/null 2>&1 || pkgs+=("$2"); }
+          need make make
+          need git git
+          need zip zip
+          need unzip unzip
+          need php php-cli
+          need perl perl
+          need gperf gperf
+          need g++ g++
+          need wget wget
+          [ -x /usr/bin/time ] || pkgs+=(time)
+          for p in libssl-dev zlib1g-dev; do
+            dpkg -s "$p" >/dev/null 2>&1 || pkgs+=("$p")
+          done
+          if [ ${#pkgs[@]} -gt 0 ]; then
+            echo "Installing missing packages: ${pkgs[*]}"
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "${pkgs[@]}"
+          else
+            echo "All required tools are already installed"
+          fi
+          java -version
+          javac -version
+
+      # ---------- identity of this TDLib build: exact upstream commit + ABI + NDK + build config ----------
+      - name: Resolve TDLib commit, NDK and cache keys
+        id: key
+        run: bash ci/scripts/td.sh resolve
+
+      - name: Restore finished TDLib
+        id: final
+        uses: actions/cache/restore@v4
+        with:
+          path: tdlib-out
+          key: ${{ steps.key.outputs.final_key }}
+
+      - name: Restore TDLib work directory (latest checkpoint of this exact build)
+        if: steps.final.outputs.cache-hit != 'true'
+        id: work
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            td
+            !td/example/android/sdk
+          key: ${{ steps.key.outputs.work_prefix }}${{ github.run_id }}-${{ github.run_attempt }}-start
+          restore-keys: |
+            ${{ steps.key.outputs.work_prefix }}
+
+      - name: Use restored work directory or fresh source
+        if: steps.final.outputs.cache-hit != 'true'
+        env:
+          TD_COMMIT: ${{ steps.key.outputs.commit }}
+        run: |
+          echo "Restored checkpoint: ${{ steps.work.outputs.cache-matched-key || 'none' }}"
+          bash ci/scripts/td.sh adopt
+
+      - name: Verify and patch the upstream TDLib scripts
+        if: steps.final.outputs.cache-hit != 'true'
+        run: bash ci/scripts/td.sh patch
+
+      - name: Read SDK, NDK and OpenSSL locations from the upstream scripts
+        if: steps.final.outputs.cache-hit != 'true'
+        env:
+          TD_NDK_EXPECTED: ${{ steps.key.outputs.ndk }}
+        run: bash ci/scripts/td.sh paths
+
+      - name: Add swap file (memory safety net)
+        if: steps.final.outputs.cache-hit != 'true' && env.SWAP_GB != '0'
+        run: |
+          free_gb=$(df --output=avail -BG / | tail -1 | tr -dc '0-9')
+          if [ "$free_gb" -lt $(( SWAP_GB + 15 )) ]; then
+            echo "Not enough free disk (${free_gb} GB) for ${SWAP_GB} GB swap, skipping"
+          else
+            sudo fallocate -l "${SWAP_GB}G" /swapfile
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile >/dev/null
+            sudo swapon /swapfile
+            free -m
+          fi
+
+      - name: Fetch Android SDK for TDLib (kept outside the cache)
+        if: steps.final.outputs.cache-hit != 'true'
+        run: bash ci/scripts/td.sh sdk
+
+      - name: Build OpenSSL (an incomplete earlier build is discarded and rebuilt)
+        id: openssl
+        if: steps.final.outputs.cache-hit != 'true'
+        run: bash ci/scripts/td.sh openssl
+
+      - name: Checkpoint 0 - save source and OpenSSL
+        if: ${{ steps.final.outputs.cache-hit != 'true' && steps.openssl.outputs.built == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            td
+            !td/example/android/sdk
+          key: ${{ steps.key.outputs.work_prefix }}${{ github.run_id }}-${{ github.run_attempt }}-c0
+
+      - name: Diagnostics before TDLib compilation
+        if: steps.final.outputs.cache-hit != 'true'
+        run: |
+          bash ci/scripts/diag.sh snapshot before-tdlib
+          du -sh td 2>/dev/null || true
+
+      # ---------- TDLib compilation in resumable chunks. Ninja continues from the objects already built. ----------
+      - name: TDLib build, chunk 1
+        id: chunk1
+        if: steps.final.outputs.cache-hit != 'true'
+        run: bash ci/scripts/td.sh chunk 1
+
+      - name: Checkpoint 1
+        if: ${{ always() && steps.final.outputs.cache-hit != 'true' && (steps.chunk1.outputs.done == 'false' || steps.chunk1.outcome == 'failure' || steps.chunk1.outcome == 'cancelled') }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            td
+            !td/example/android/sdk
+          key: ${{ steps.key.outputs.work_prefix }}${{ github.run_id }}-${{ github.run_attempt }}-c1
+
+      - name: TDLib build, chunk 2
+        id: chunk2
+        if: steps.final.outputs.cache-hit != 'true' && steps.chunk1.outputs.done == 'false' && steps.chunk1.outputs.failed != 'true'
+        run: bash ci/scripts/td.sh chunk 2
+
+      - name: Checkpoint 2
+        if: ${{ always() && steps.final.outputs.cache-hit != 'true' && steps.chunk1.outputs.done == 'false' && steps.chunk1.outputs.failed != 'true' && (steps.chunk2.outputs.done == 'false' || steps.chunk2.outcome == 'failure' || steps.chunk2.outcome == 'cancelled') }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            td
+            !td/example/android/sdk
+          key: ${{ steps.key.outputs.work_prefix }}${{ github.run_id }}-${{ github.run_attempt }}-c2
+
+      - name: TDLib build, chunk 3
+        id: chunk3
+        if: steps.final.outputs.cache-hit != 'true' && steps.chunk2.outputs.done == 'false' && steps.chunk2.outputs.failed != 'true'
+        run: bash ci/scripts/td.sh chunk 3
+
+      - name: Checkpoint 3
+        if: ${{ always() && steps.final.outputs.cache-hit != 'true' && steps.chunk2.outputs.done == 'false' && steps.chunk2.outputs.failed != 'true' && (steps.chunk3.outputs.done == 'false' || steps.chunk3.outcome == 'failure' || steps.chunk3.outcome == 'cancelled') }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            td
+            !td/example/android/sdk
+          key: ${{ steps.key.outputs.work_prefix }}${{ github.run_id }}-${{ github.run_attempt }}-c3
+
+      - name: Diagnostics after TDLib compilation
+        if: ${{ always() && steps.final.outputs.cache-hit != 'true' }}
+        run: |
+          bash ci/scripts/diag.sh snapshot after-tdlib
+          echo "Lowest MemAvailable seen during the build:"
+          source ci/scripts/diag.sh; min_mem_available_mb
+          tail -n 40 "$DIAG_DIR/monitor.log" 2>/dev/null || true
+
+      - name: Verify TDLib output (bindings, AArch64, JNI symbols, dependencies) and export it
+        if: steps.final.outputs.cache-hit != 'true'
+        run: |
+          bash ci/scripts/td.sh export
+          bash ci/scripts/td.sh prune
+
+      - name: Save finished TDLib
+        if: steps.final.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: tdlib-out
+          key: ${{ steps.key.outputs.final_key }}
+
+      # ---------- Dream app (unchanged Gradle configuration) ----------
+      - name: Add TDLib to the Dream app
+        run: |
+          test -s tdlib-out/java/org/drinkless/tdlib/TdApi.java
+          test -s "tdlib-out/libs/$TD_ABI/libtdjni.so"
+          mkdir -p app/src/main/java app/src/main/jniLibs
+          cp -r tdlib-out/java/. app/src/main/java/
+          cp -r tdlib-out/libs/. app/src/main/jniLibs/
+          find app/src/main/jniLibs -type f -exec ls -la {} \;
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          # ANDROID_HOME is preinstalled on GitHub runners; aapt2/apksigner come from its build-tools
+          bash ci/scripts/validate-project.sh
+          bash ci/scripts/verify-apk.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Talegram-Stream-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Talegram-Stream-build-diagnostics
+          path: diag/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  source-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package source ZIP
+        run: bash ci/scripts/package-source.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Talegram-Stream-source
+          path: |
+            dist/Talegram-Stream-source.zip
+            dist/Talegram-Stream-source.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  # Runs after the build job fails or is cancelled and asks GitHub what actually ended it.
+  termination-report:
+    needs: build
+    if: ${{ always() && needs.build.result != 'success' && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Why did the build job end?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          LIMIT: ${{ env.JOB_TIMEOUT_MIN }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs")
+          job=$(echo "$jobs" | jq -c '.jobs[] | select(.name=="build")')
+          [ -n "$job" ] || { echo "Build job not found"; exit 0; }
+          id=$(echo "$job" | jq -r .id)
+          conclusion=$(echo "$job" | jq -r .conclusion)
+          started=$(echo "$job" | jq -r .started_at)
+          completed=$(echo "$job" | jq -r .completed_at)
+          mins=$(( ( $(date -d "$completed" +%s) - $(date -d "$started" +%s) ) / 60 ))
+          ann=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[] | "\(.annotation_level): \(.message)"' 2>/dev/null || true)
+          failed_steps=$(echo "$job" | jq -r '.steps[] | select(.conclusion=="failure" or .conclusion=="cancelled") | "\(.name): \(.conclusion)"')
+          verdict="Not determined from the GitHub API. Read the annotations and the build chunk summary."
+          if echo "$ann" | grep -qi "exceeded the maximum execution time"; then
+            verdict="JOB TIMEOUT. GitHub stopped the job because it ran longer than its limit."
+          elif echo "$ann" | grep -qi "shutdown signal"; then
+            verdict="RUNNER SHUTDOWN. The runner machine was told to shut down (infrastructure, not your code)."
+          elif echo "$ann" | grep -qiE "lost communication|runner.*(lost|failed to communicate)"; then
+            verdict="RUNNER LOST. The runner stopped talking to GitHub (machine crash or hard kill). No later steps, including cache saves, could run."
+          elif echo "$ann" | grep -qi "operation was canceled"; then
+            verdict="CANCELLED. The run or job was cancelled (manually, or by a concurrency rule in some workflow)."
+          elif [ "$conclusion" = "failure" ]; then
+            verdict="The job failed on its own. See the failing step below."
+          fi
+          {
+            echo "## Build job ended: $conclusion"
+            echo "**Verdict:** $verdict"
+            echo ""
+            echo "- duration: ${mins} min (job limit: ${LIMIT} min)"
+            echo "- failing steps:"; echo '```'; echo "${failed_steps:-none}"; echo '```'
+            echo "- GitHub annotations:"; echo '```'; echo "${ann:-none}"; echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

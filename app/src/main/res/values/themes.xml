@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Dream" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dream_black</item>
+        <item name="android:statusBarColor">@color/dream_black</item>
+        <item name="android:navigationBarColor">@color/dream_black</item>
+    </style>
+</resources>
