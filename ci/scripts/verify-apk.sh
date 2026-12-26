@@ -46,7 +46,7 @@ if [ -n "$aapt2" ]; then
   echo "$badge" | grep -q "name='$pkg'" && ok "package name is $pkg" || bad "package name is not $pkg"
   [ -n "$exp_code" ] && { echo "$badge" | grep -q "versionCode='$exp_code'" && ok "versionCode is $exp_code" || bad "versionCode differs from $exp_code"; }
   [ -n "$exp_name" ] && { echo "$badge" | grep -q "versionName='$exp_name'" && ok "versionName is $exp_name" || bad "versionName differs from $exp_name"; }
-  [ -n "$exp_min" ] && { echo "$full" | grep -q "^sdkVersion:'$exp_min'" && ok "minSdkVersion is $exp_min" || bad "minSdkVersion differs from $exp_min"; }
+  [ -n "$exp_min" ] && { echo "$full" | grep -qE "^(sdkVersion|minSdkVersion):'$exp_min'" && ok "minSdkVersion is $exp_min" || bad "minSdkVersion differs from $exp_min (badging: $(echo "$full" | grep -E 'SdkVersion:' | tr '\n' ' '))"; }
   [ -n "$exp_tgt" ] && { echo "$full" | grep -q "^targetSdkVersion:'$exp_tgt'" && ok "targetSdkVersion is $exp_tgt" || bad "targetSdkVersion differs from $exp_tgt"; }
   echo "$full" | grep -q "^native-code: 'arm64-v8a'$" && ok "declared native code: arm64-v8a only" || bad "native-code is not exactly arm64-v8a"
 else
