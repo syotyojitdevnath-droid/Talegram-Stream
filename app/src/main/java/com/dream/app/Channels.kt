@@ -84,7 +84,7 @@ object Channels {
 
     suspend fun account(): AccountSnapshot {
         val me = Td.call(TdApi.GetMe())
-        Store.setAccountId(me.id)
+        Store.updateAccountId(me.id)
         val name = listOfNotNull(me.firstName, me.lastName)
             .map { it.trim() }
             .filter { it.isNotEmpty() }

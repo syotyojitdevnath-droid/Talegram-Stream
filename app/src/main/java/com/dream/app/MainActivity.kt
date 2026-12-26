@@ -39,9 +39,9 @@ class MainActivity : FragmentActivity() {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         try {
             contentResolver.takePersistableUriPermission(uri, flags)
-            Store.setDownloadTree(uri.toString())
+            Store.updateDownloadTree(uri.toString())
         } catch (_: Exception) {
-            Store.setDownloadTree("")
+            Store.updateDownloadTree("")
         }
     }
 

@@ -333,7 +333,7 @@ private fun SecurityPage(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            Switch(checked = Store.backgroundSecurity, onCheckedChange = { Store.setBackgroundSecurity(it) })
+            Switch(checked = Store.backgroundSecurity, onCheckedChange = { Store.updateBackgroundSecurity(it) })
         }
         if (step != "none") {
             Spacer(Modifier.height(12.dp))
@@ -473,26 +473,26 @@ private fun CustomizePage(onBack: () -> Unit) {
         Text("Text is adjusted if a colour would be too hard to read.", color = pal.secondary)
         Spacer(Modifier.height(8.dp))
         Text("Tag size", color = pal.text)
-        Slider(value = ui.tagScale, onValueChange = { Store.setTagScale(it) }, valueRange = 0.85f..1.35f)
+        Slider(value = ui.tagScale, onValueChange = { Store.updateTagScale(it) }, valueRange = 0.85f..1.35f)
         Text("Channel label", color = pal.secondary, fontSize = (13 * ui.tagScale).sp)
         Spacer(Modifier.height(8.dp))
         Text("Media preview size", color = pal.text)
         Slider(
             value = ui.preview.toFloat(),
-            onValueChange = { Store.setPreviewSize(it.toInt()) },
+            onValueChange = { Store.updatePreviewSize(it.toInt()) },
             valueRange = 0f..2f,
             steps = 1
         )
         Text(when (ui.preview) { 0 -> "Small"; 2 -> "Large"; else -> "Medium" }, color = pal.secondary)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Text("Crop thumbnails", color = pal.text, modifier = Modifier.weight(1f))
-            Switch(checked = ui.crop, onCheckedChange = { Store.setPreviewCrop(it) })
+            Switch(checked = ui.crop, onCheckedChange = { Store.updatePreviewCrop(it) })
         }
         Spacer(Modifier.height(8.dp))
         Text("Channel layout", color = pal.text)
         Row {
-            TextButton(onClick = { Store.setChannelGrid(false) }) { Text(if (!ui.grid) "List view" else "List", color = if (!ui.grid) pal.primary else pal.secondary) }
-            TextButton(onClick = { Store.setChannelGrid(true) }) { Text(if (ui.grid) "Grid view" else "Grid", color = if (ui.grid) pal.primary else pal.secondary) }
+            TextButton(onClick = { Store.updateChannelGrid(false) }) { Text(if (!ui.grid) "List view" else "List", color = if (!ui.grid) pal.primary else pal.secondary) }
+            TextButton(onClick = { Store.updateChannelGrid(true) }) { Text(if (ui.grid) "Grid view" else "Grid", color = if (ui.grid) pal.primary else pal.secondary) }
         }
         Spacer(Modifier.height(8.dp))
         colorKeys.forEach { item ->
@@ -525,7 +525,7 @@ private fun LanguagePage(onBack: () -> Unit) {
                     .fillMaxWidth()
                     .padding(vertical = 4.dp)
                     .glass(if (on) RoundedCornerShape(22.dp) else RoundedCornerShape(22.dp))
-                    .clickable { Store.setLanguage(item.id) }
+                    .clickable { Store.updateLanguage(item.id) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

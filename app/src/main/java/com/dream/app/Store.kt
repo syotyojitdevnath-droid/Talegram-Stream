@@ -68,22 +68,22 @@ object Store {
     }
 
     fun setTheme(v: String) { themeMode = v; edit { putString("theme", v) } }
-    fun setLanguage(v: String) { language = v; edit { putString("lang", v) } }
+    fun updateLanguage(v: String) { language = v; edit { putString("lang", v) } }
     fun setCap(v: Int) { capMb = v; edit { putInt("capMb", v) } }
-    fun setTagScale(v: Float) {
+    fun updateTagScale(v: Float) {
         tagScale = v.coerceIn(0.8f, 1.4f)
         edit { putFloat("tagScale", tagScale) }
     }
-    fun setPreviewSize(v: Int) {
+    fun updatePreviewSize(v: Int) {
         previewSize = v.coerceIn(0, 2)
         edit { putInt("previewSize", previewSize) }
     }
-    fun setPreviewCrop(v: Boolean) { previewCrop = v; edit { putBoolean("previewCrop", v) } }
-    fun setChannelGrid(v: Boolean) { channelGrid = v; edit { putBoolean("channelGrid", v) } }
-    fun setBackgroundSecurity(v: Boolean) { backgroundSecurity = v; edit { putBoolean("bgSec", v) } }
-    fun setDownloadTree(v: String) { downloadTree = v; edit { putString("dlTree", v) } }
+    fun updatePreviewCrop(v: Boolean) { previewCrop = v; edit { putBoolean("previewCrop", v) } }
+    fun updateChannelGrid(v: Boolean) { channelGrid = v; edit { putBoolean("channelGrid", v) } }
+    fun updateBackgroundSecurity(v: Boolean) { backgroundSecurity = v; edit { putBoolean("bgSec", v) } }
+    fun updateDownloadTree(v: String) { downloadTree = v; edit { putString("dlTree", v) } }
 
-    fun setAccountId(v: Long) {
+    fun updateAccountId(v: Long) {
         val changed = accountId != v
         accountId = v
         edit { putLong("accountId", v) }
