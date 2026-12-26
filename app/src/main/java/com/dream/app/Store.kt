@@ -32,6 +32,18 @@ object Store {
         private set
     var backgroundSecurity by mutableStateOf(false)
         private set
+    var autoUpdateCheck by mutableStateOf(true)
+        private set
+    var lastUpdateCheck by mutableStateOf(0L)
+        private set
+    var offeredVersion by mutableStateOf("")
+        private set
+    var offeredNotes by mutableStateOf("")
+        private set
+    var offeredPage by mutableStateOf("")
+        private set
+    var offeredApk by mutableStateOf("")
+        private set
     var downloadTree by mutableStateOf("")
         private set
     var accountId by mutableStateOf(0L)
@@ -56,6 +68,12 @@ object Store {
         previewCrop = sp.getBoolean("previewCrop", true)
         channelGrid = sp.getBoolean("channelGrid", false)
         backgroundSecurity = sp.getBoolean("bgSec", false)
+        autoUpdateCheck = sp.getBoolean("autoUpd", true)
+        lastUpdateCheck = sp.getLong("updAt", 0L)
+        offeredVersion = sp.getString("updVer", "") ?: ""
+        offeredNotes = sp.getString("updNotes", "") ?: ""
+        offeredPage = sp.getString("updPage", "") ?: ""
+        offeredApk = sp.getString("updApk", "") ?: ""
         downloadTree = sp.getString("dlTree", "") ?: ""
         accountId = sp.getLong("accountId", 0L)
         hidden = readHidden()
@@ -81,6 +99,35 @@ object Store {
     fun updatePreviewCrop(v: Boolean) { previewCrop = v; edit { putBoolean("previewCrop", v) } }
     fun updateChannelGrid(v: Boolean) { channelGrid = v; edit { putBoolean("channelGrid", v) } }
     fun updateBackgroundSecurity(v: Boolean) { backgroundSecurity = v; edit { putBoolean("bgSec", v) } }
+    fun setAutoUpdateCheck(v: Boolean) { autoUpdateCheck = v; edit { putBoolean("autoUpd", v) } }
+    fun markUpdateChecked() {
+        lastUpdateCheck = System.currentTimeMillis()
+        edit { putLong("updAt", lastUpdateCheck) }
+    }
+    fun offerUpdate(version: String, notes: String, page: String, apk: String) {
+        offeredVersion = version
+        offeredNotes = notes.take(800)
+        offeredPage = page
+        offeredApk = apk
+        edit {
+            putString("updVer", offeredVersion)
+            putString("updNotes", offeredNotes)
+            putString("updPage", offeredPage)
+            putString("updApk", offeredApk)
+        }
+    }
+    fun clearOffer() {
+        offeredVersion = ""
+        offeredNotes = ""
+        offeredPage = ""
+        offeredApk = ""
+        edit {
+            remove("updVer")
+            remove("updNotes")
+            remove("updPage")
+            remove("updApk")
+        }
+    }
     fun updateDownloadTree(v: String) { downloadTree = v; edit { putString("dlTree", v) } }
 
     fun updateAccountId(v: Long) {

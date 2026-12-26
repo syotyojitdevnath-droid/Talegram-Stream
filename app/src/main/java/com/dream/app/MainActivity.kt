@@ -74,6 +74,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppUpdates.maybeAutoCheck()
         Locks.refresh(applicationContext)
         if (unlocked && (Locks.pinOn || Locks.bioOn) && stoppedAt > 0 &&
             SystemClock.elapsedRealtime() - stoppedAt > 30_000

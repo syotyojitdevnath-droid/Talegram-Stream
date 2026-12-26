@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -52,8 +63,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,10 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
 
 private enum class SettingPage { Root, Account, Storage, Hidden, Security, Appearance, Customize, Language, Downloads, Updates, About }
 
@@ -122,7 +133,12 @@ private fun SettingsHome(onOpen: (SettingPage) -> Unit) {
             SettingLink("Downloads", "Folder and history", Icons.Filled.Download, SettingPage.Downloads)
         ),
         "About" to listOf(SettingLink("App info", "Version, credit, GitHub", Icons.Filled.Info, SettingPage.About)),
-        "Updates" to listOf(SettingLink("Updates", "New GitHub releases show up here", Icons.Filled.NewReleases, SettingPage.Updates))
+        "Updates" to listOf(SettingLink(
+            "Updates",
+            if (Store.offeredVersion.isNotBlank()) "Version ${Store.offeredVersion} is ready" else "Check Talegram-Stream for a new version",
+            Icons.Filled.NewReleases,
+            SettingPage.Updates
+        ))
     )
     Column(Modifier.fillMaxSize().background(pal.background).verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", color = pal.text, style = MaterialTheme.typography.headlineSmall)
@@ -189,6 +205,48 @@ private fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -
 }
 
 @Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).glass().padding(14.dp), content = content)
+}
+
+@Composable
+private fun Mark(icon: ImageVector) {
+    val pal = LocalPalette.current
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(pal.primary.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = pal.primary, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun SwitchRow(icon: ImageVector, title: String, hint: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val pal = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).glass().padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Mark(icon)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, color = pal.text)
+            Text(hint, color = pal.secondary, fontSize = 12.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = pal.background,
+                checkedTrackColor = pal.primary,
+                uncheckedThumbColor = pal.secondary,
+                uncheckedTrackColor = pal.surface,
+                uncheckedBorderColor = pal.icon
+            )
+        )
+    }
+}
+
+@Composable
 private fun AccountPage(onBack: () -> Unit) {
     var snap by remember { mutableStateOf<AccountSnapshot?>(null) }
     var error by remember { mutableStateOf("") }
@@ -201,25 +259,40 @@ private fun AccountPage(onBack: () -> Unit) {
         val s = snap
         if (s == null && error.isEmpty()) Text("Loading…", color = pal.secondary)
         if (s != null) {
-            if (s.photoId != 0) Thumb(s.photoId, null, Modifier.size(72.dp).clip(CircleShape))
-            Fact("Name", s.name)
-            Fact("Username", s.username?.let { "@$it" })
-            Fact("Phone", s.phone)
-            Fact("Profile", s.bio)
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (s.photoId != 0) Thumb(s.photoId, null, Modifier.size(64.dp).clip(CircleShape))
+                    else Mark(Icons.Filled.Person)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(s.name ?: "Account", color = pal.text, style = MaterialTheme.typography.titleMedium)
+                        Text(s.username?.let { "@$it" } ?: "No username", color = pal.secondary, fontSize = 12.sp)
+                    }
+                }
+            }
+            FactCard(Icons.Filled.Person, "Name", s.name)
+            FactCard(Icons.Filled.Info, "Username", s.username?.let { "@$it" })
+            FactCard(Icons.Filled.Phone, "Phone", s.phone)
+            FactCard(Icons.Filled.Info, "Profile", s.bio)
             if (s.name == null && s.username == null && s.phone == null && s.bio == null) {
-                Text("Telegram did not return any profile fields.", color = pal.secondary)
+                Text("Telegram did not return any profile fields.", color = pal.secondary, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }
 }
 
 @Composable
-private fun Fact(label: String, value: String?) {
+private fun FactCard(icon: ImageVector, label: String, value: String?) {
     val pal = LocalPalette.current
     if (value.isNullOrBlank()) return
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text(label, color = pal.secondary, style = MaterialTheme.typography.labelSmall)
-        Text(value, color = pal.text)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).glass().padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Mark(icon)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(label, color = pal.secondary, fontSize = 12.sp)
+            Text(value, color = pal.text)
+        }
     }
 }
 
@@ -229,20 +302,41 @@ private fun StoragePage(onBack: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     SubPage("Storage", onBack) {
-        Text("Cache cap", color = pal.text)
-        Text("${Store.capMb} MB", color = pal.primary, style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = {
-            val opts = listOf(100, 200, 500, 1000)
-            val next = opts[(opts.indexOf(Store.capMb).coerceAtLeast(0) + 1).mod(opts.size)]
-            Store.setCap(next)
-            Td.trimCache(next * 1_048_576L)
-        }, shape = RoundedCornerShape(24.dp)) { Text("Change cap") }
-        Spacer(Modifier.height(16.dp))
-        Text("Clear cache removes temporary media files. It does not log you out or change hidden channels, theme, or downloads.", color = pal.secondary)
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = { confirm = true }, shape = RoundedCornerShape(24.dp)) { Text("Clear cache") }
-        if (note.isNotEmpty()) Text(note, color = pal.primary, modifier = Modifier.padding(top = 8.dp))
+        Panel {
+            Text("Cache cap", color = pal.secondary, fontSize = 12.sp)
+            Text("${Store.capMb} MB", color = pal.primary, style = MaterialTheme.typography.headlineSmall)
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(100, 200, 500, 1000).forEach { mb ->
+                val on = Store.capMb == mb
+                Text(
+                    "$mb",
+                    color = if (on) pal.background else pal.text,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (on) pal.primary else pal.surface)
+                        .clickable {
+                            Store.setCap(mb)
+                            Td.trimCache(mb * 1_048_576L)
+                        }
+                        .padding(vertical = 10.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        }
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(Icons.Filled.Delete)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text("Clear cache", color = pal.text)
+                    Text("Temporary media only. Login and settings stay.", color = pal.secondary, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = { confirm = true }, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) { Text("Clear cache") }
+            if (note.isNotEmpty()) Text(note, color = pal.primary, modifier = Modifier.padding(top = 8.dp))
+        }
     }
     if (confirm) {
         AlertDialog(
@@ -266,12 +360,18 @@ private fun HiddenPage(onBack: () -> Unit) {
     val pal = LocalPalette.current
     SubPage("Hidden channels", onBack) {
         val list = Store.hidden
-        Text("Hidden channels stay joined on Telegram. This only changes what My Channels shows.", color = pal.secondary)
-        Spacer(Modifier.height(8.dp))
-        if (list.isEmpty()) Text("No hidden channels", color = pal.secondary)
+        if (list.isEmpty()) {
+            Panel {
+                Text("No hidden channels", color = pal.text)
+                Text("A channel you hide stays joined on Telegram. Only My Channels changes.", color = pal.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        } else {
+            Text("Still joined on Telegram. Hidden only in this app.", color = pal.secondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp, start = 4.dp))
+        }
         list.forEach { (id, title) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).glass().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = pal.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).glass().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Mark(Icons.Filled.VisibilityOff)
+                Text(title, color = pal.text, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 TextButton(onClick = { Store.unhide(id) }) { Text("Unhide") }
             }
         }
@@ -289,52 +389,37 @@ private fun SecurityPage(onBack: () -> Unit) {
     var pinError by remember { mutableStateOf("") }
     var bioNote by remember { mutableStateOf("") }
     SubPage("Security", onBack) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("PIN lock", color = pal.text, modifier = Modifier.weight(1f))
-            Switch(checked = pinOn, onCheckedChange = { want ->
-                pinError = ""
-                if (want) step = "new" else step = "off"
-            })
+        SwitchRow(Icons.Filled.Lock, "PIN lock", "Ask for a PIN when the app opens", pinOn) { want ->
+            pinError = ""
+            if (want) step = "new" else step = "off"
         }
-        if (pinOn) TextButton(onClick = { step = "old"; pinError = "" }) { Text("Change PIN") }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            Text("Biometric lock", color = pal.text, modifier = Modifier.weight(1f))
-            Switch(checked = bioOn, onCheckedChange = { want ->
-                if (!want) {
-                    Secure.setBiometric(ctx, false)
+        if (pinOn) {
+            TextButton(onClick = { step = "old"; pinError = "" }, modifier = Modifier.padding(start = 8.dp)) { Text("Change PIN") }
+        }
+        SwitchRow(Icons.Filled.Fingerprint, "Biometric lock", "Fingerprint or face. This does not turn on the PIN.", bioOn) { want ->
+            if (!want) {
+                Secure.setBiometric(ctx, false)
+                Locks.refresh(ctx)
+                bioOn = false
+                bioNote = ""
+            } else {
+                val why = biometricBlock(ctx)
+                if (why != null) bioNote = why
+                else {
+                    Secure.setBiometric(ctx, true)
                     Locks.refresh(ctx)
-                    bioOn = false
+                    bioOn = true
                     bioNote = ""
-                } else {
-                    val why = biometricBlock(ctx)
-                    if (why != null) bioNote = why
-                    else {
-                        Secure.setBiometric(ctx, true)
-                        Locks.refresh(ctx)
-                        bioOn = true
-                        bioNote = ""
-                    }
                 }
-            })
-        }
-        if (bioNote.isNotEmpty()) Text(bioNote, color = pal.accent, modifier = Modifier.padding(top = 6.dp))
-        Text(
-            "Locks are off until you turn them on. Biometric lock does not turn on PIN lock.",
-            color = pal.secondary,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Background security", color = pal.text)
-                Text(
-                    "When on, leaving the app covers it in the app switcher. Screenshots still work while you are using the app. Playback is not stopped by this switch.",
-                    color = pal.secondary,
-                    style = MaterialTheme.typography.bodySmall
-                )
             }
-            Switch(checked = Store.backgroundSecurity, onCheckedChange = { Store.updateBackgroundSecurity(it) })
         }
+        if (bioNote.isNotEmpty()) Text(bioNote, color = pal.accent, modifier = Modifier.padding(top = 6.dp, start = 8.dp))
+        SwitchRow(
+            Icons.Filled.Shield,
+            "Background security",
+            "Cover the app in the switcher. Screenshots still work while you are using it.",
+            Store.backgroundSecurity
+        ) { Store.updateBackgroundSecurity(it) }
         if (step != "none") {
             Spacer(Modifier.height(12.dp))
             val title = when (step) {
@@ -438,7 +523,9 @@ private fun AppearancePage(onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("System follows the phone theme. The choice stays after restart.", color = pal.secondary)
+        Panel {
+            Text("System follows the phone theme. The choice stays after restart.", color = pal.secondary, fontSize = 12.sp)
+        }
     }
 }
 
@@ -470,36 +557,56 @@ private fun CustomizePage(onBack: () -> Unit) {
     val pal = LocalPalette.current
     val ui = LocalUi.current
     SubPage("Customize", onBack) {
-        Text("Text is adjusted if a colour would be too hard to read.", color = pal.secondary)
-        Spacer(Modifier.height(8.dp))
-        Text("Tag size", color = pal.text)
-        Slider(value = ui.tagScale, onValueChange = { Store.updateTagScale(it) }, valueRange = 0.85f..1.35f)
-        Text("Channel label", color = pal.secondary, fontSize = (13 * ui.tagScale).sp)
-        Spacer(Modifier.height(8.dp))
-        Text("Media preview size", color = pal.text)
-        Slider(
-            value = ui.preview.toFloat(),
-            onValueChange = { Store.updatePreviewSize(it.toInt()) },
-            valueRange = 0f..2f,
-            steps = 1
-        )
-        Text(when (ui.preview) { 0 -> "Small"; 2 -> "Large"; else -> "Medium" }, color = pal.secondary)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            Text("Crop thumbnails", color = pal.text, modifier = Modifier.weight(1f))
-            Switch(checked = ui.crop, onCheckedChange = { Store.updatePreviewCrop(it) })
+        Panel {
+            Text("Text is adjusted if a colour would be too hard to read.", color = pal.secondary, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Tag size", color = pal.text)
+            Slider(value = ui.tagScale, onValueChange = { Store.updateTagScale(it) }, valueRange = 0.85f..1.35f)
+            Text("Channel label", color = pal.secondary, fontSize = (13 * ui.tagScale).sp)
         }
-        Spacer(Modifier.height(8.dp))
-        Text("Channel layout", color = pal.text)
-        Row {
-            TextButton(onClick = { Store.updateChannelGrid(false) }) { Text(if (!ui.grid) "List view" else "List", color = if (!ui.grid) pal.primary else pal.secondary) }
-            TextButton(onClick = { Store.updateChannelGrid(true) }) { Text(if (ui.grid) "Grid view" else "Grid", color = if (ui.grid) pal.primary else pal.secondary) }
+        Panel {
+            Text("Media preview size", color = pal.text)
+            Slider(
+                value = ui.preview.toFloat(),
+                onValueChange = { Store.updatePreviewSize(it.toInt()) },
+                valueRange = 0f..2f,
+                steps = 1
+            )
+            Text(when (ui.preview) { 0 -> "Small"; 2 -> "Large"; else -> "Medium" }, color = pal.secondary)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Crop thumbnails", color = pal.text)
+                    Text("Fill the preview instead of showing the full picture", color = pal.secondary, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = ui.crop,
+                    onCheckedChange = { Store.updatePreviewCrop(it) },
+                    colors = SwitchDefaults.colors(checkedThumbColor = pal.background, checkedTrackColor = pal.primary, uncheckedThumbColor = pal.secondary, uncheckedTrackColor = pal.surface, uncheckedBorderColor = pal.icon)
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
+        Panel {
+            Text("Channel layout", color = pal.text)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(false to "List", true to "Grid").forEach { (grid, label) ->
+                    val on = ui.grid == grid
+                    Text(
+                        label,
+                        color = if (on) pal.background else pal.text,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (on) pal.primary else pal.surface)
+                            .clickable { Store.updateChannelGrid(grid) }
+                            .padding(horizontal = 18.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
         colorKeys.forEach { item ->
             ColorRow(item)
         }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { Store.clearCustomize() }, shape = RoundedCornerShape(24.dp)) { Text("Reset to default") }
+        Button(onClick = { Store.clearCustomize() }, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) { Text("Reset to default") }
     }
 }
 
@@ -559,7 +666,7 @@ private fun ColorRow(item: ColorKey) {
     }
     var hex by remember(item.key, current) { mutableStateOf("#%06X".format(0xFFFFFF and current.toArgb())) }
     var bad by remember(item.key) { mutableStateOf(false) }
-    Column(Modifier.padding(vertical = 6.dp)) {
+    Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(22.dp).clip(CircleShape).background(current))
             Spacer(Modifier.width(8.dp))
@@ -603,18 +710,25 @@ private fun DownloadsPage(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val pal = LocalPalette.current
     SubPage("Downloads", onBack) {
-        Text("Folder", color = pal.secondary, style = MaterialTheme.typography.labelSmall)
-        Text(Downloads.locationLabel(ctx), color = pal.text)
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = { Downloads.launchPicker?.invoke() }, shape = RoundedCornerShape(24.dp)) { Text("Change folder") }
-        Text(
-            "If no folder is chosen, videos and photos use the system Movies or Pictures folder on Android 10+, or private app storage on older phones. No broad storage permission is requested.",
-            color = pal.secondary,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-        Spacer(Modifier.height(12.dp))
-        Text("In progress", color = pal.text)
-        if (Downloads.jobs.isEmpty()) Text("No active downloads", color = pal.secondary)
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(Icons.Filled.Folder)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text("Folder", color = pal.secondary, fontSize = 12.sp)
+                    Text(Downloads.locationLabel(ctx), color = pal.text)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = { Downloads.launchPicker?.invoke() }, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) { Text("Change folder") }
+            Text(
+                "If no folder is chosen, videos and photos use Movies or Pictures on Android 10+, or private app storage on older phones.",
+                color = pal.secondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        Text("In progress", color = pal.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp, start = 4.dp))
+        if (Downloads.jobs.isEmpty()) Text("No active downloads", color = pal.secondary, modifier = Modifier.padding(start = 4.dp))
         Downloads.jobs.forEach { job ->
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).glass().padding(12.dp)) {
                 Text(job.title, color = pal.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -633,10 +747,16 @@ private fun DownloadsPage(onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("History", color = pal.text)
-        if (Store.downloads.isEmpty()) Text("No finished downloads yet", color = pal.secondary)
+        Text("History", color = pal.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp, start = 4.dp))
+        if (Store.downloads.isEmpty()) Text("No finished downloads yet", color = pal.secondary, modifier = Modifier.padding(start = 4.dp))
         Store.downloads.forEach { rec ->
-            Text("${rec.status} · ${rec.name}", color = pal.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).glass().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Mark(Icons.Filled.History)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(rec.name, color = pal.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(rec.status, color = pal.secondary, fontSize = 12.sp)
+                }
+            }
         }
         if (Store.downloads.isNotEmpty()) {
             TextButton(onClick = { Store.clearDownloads() }) { Text("Clear history") }
@@ -718,10 +838,19 @@ private fun UpdatesPage(onBack: () -> Unit) {
         }
     }
     SubPage("Updates", onBack) {
-        Text("This build", color = pal.secondary, style = MaterialTheme.typography.labelSmall)
-        Text(APP_NAME, color = pal.text, style = MaterialTheme.typography.headlineSmall)
-        Text(APP_VERSION, color = pal.primary)
-        TextButton(onClick = { tick += 1 }) { Text("Refresh") }
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(Icons.Filled.NewReleases)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text("This build", color = pal.secondary, fontSize = 12.sp)
+                    Text(APP_NAME, color = pal.text)
+                    Text(APP_VERSION, color = pal.primary)
+                }
+                TextButton(onClick = { tick += 1 }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh", tint = pal.primary)
+                }
+            }
+        }
         if (items == null) Text("Checking GitHub…", color = pal.secondary)
         if (failed) Text("Could not reach GitHub. Try again in a moment.", color = pal.accent)
         if (items != null && items!!.isEmpty() && !failed) {
@@ -755,24 +884,34 @@ private fun UpdatesPage(onBack: () -> Unit) {
 private fun AboutPage(onBack: () -> Unit) {
     val pal = LocalPalette.current
     SubPage("App info", onBack) {
-        Text(APP_NAME, color = pal.text, style = MaterialTheme.typography.headlineSmall)
-        Text("Version $APP_VERSION", color = pal.secondary, modifier = Modifier.padding(top = 4.dp))
-        Spacer(Modifier.height(12.dp))
-        Text(CREDIT_LONG, color = pal.text)
-        Spacer(Modifier.height(6.dp))
-        Text(HELP_LINE, color = pal.secondary)
         val ctx = LocalContext.current
-        Text(
-            GITHUB_LABEL,
-            color = pal.primary,
-            modifier = Modifier.padding(top = 4.dp).clickable {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Mark(Icons.Filled.Info)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(APP_NAME, color = pal.text, style = MaterialTheme.typography.titleMedium)
+                    Text("Version $APP_VERSION", color = pal.primary)
+                }
             }
-        )
-        Spacer(Modifier.height(8.dp))
+        }
+        Panel {
+            Text(CREDIT_LONG, color = pal.text)
+            Text(HELP_LINE, color = pal.secondary, modifier = Modifier.padding(top = 6.dp))
+            Row(
+                Modifier.padding(top = 8.dp).clickable {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
+                },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = pal.primary, modifier = Modifier.size(16.dp))
+                Text(GITHUB_LABEL, color = pal.primary, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
         Text(
-            "The launcher icon is an original mark made for this build. No official Talegram logo file was included with the source.",
-            color = pal.secondary
+            "The launcher icon is an original mark made for this build.",
+            color = pal.secondary,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
         )
     }
 }
