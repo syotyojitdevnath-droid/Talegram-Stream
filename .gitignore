@@ -9,6 +9,8 @@ app/src/main/jniLibs/
 build/
 diag/
 local.properties
+*.keystore
+*.jks
 td-probe/
 td/
 tdlib-out/
