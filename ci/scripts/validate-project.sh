@@ -28,5 +28,6 @@ t "GitLab CI uses Gradle 8.9 (AGP 8.5.2 needs >= 8.7)" "grep -q 'GRADLE_VERSION:
 t "GitLab CI uses a JDK 17 image"                   "grep -q 'image: eclipse-temurin:17-jdk' .gitlab-ci.yml"
 t "GitLab CI builds the arm64-v8a ABI only"         "grep -q 'TD_ABI: \"arm64-v8a\"' .gitlab-ci.yml"
 t "GitHub workflow uses Java 17 and Gradle 8.9"     "grep -q 'java-version: 17' .github/workflows/build.yml && grep -q 'gradle-version: 8.9' .github/workflows/build.yml"
-t "no TDLib binaries or generated sources are committed" "[ ! -d app/src/main/jniLibs ] && [ ! -d app/src/main/java/org ]"
+# The APK job copies these in before this script runs. Look at git, not the worktree.
+t "no TDLib binaries or generated sources are committed" 'if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then [ -z "$(git ls-files -- app/src/main/jniLibs app/src/main/java/org)" ]; else [ ! -d app/src/main/jniLibs ] && [ ! -d app/src/main/java/org ]; fi'
 [ "$fails" -eq 0 ] && echo "RESULT: project configuration OK" || { echo "RESULT: $fails configuration problem(s)"; exit 1; }
