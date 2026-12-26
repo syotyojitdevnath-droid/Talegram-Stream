@@ -99,7 +99,7 @@ object Store {
     fun updatePreviewCrop(v: Boolean) { previewCrop = v; edit { putBoolean("previewCrop", v) } }
     fun updateChannelGrid(v: Boolean) { channelGrid = v; edit { putBoolean("channelGrid", v) } }
     fun updateBackgroundSecurity(v: Boolean) { backgroundSecurity = v; edit { putBoolean("bgSec", v) } }
-    fun setAutoUpdateCheck(v: Boolean) { autoUpdateCheck = v; edit { putBoolean("autoUpd", v) } }
+    fun updateAutoUpdateCheck(v: Boolean) { autoUpdateCheck = v; edit { putBoolean("autoUpd", v) } }
     fun markUpdateChecked() {
         lastUpdateCheck = System.currentTimeMillis()
         edit { putLong("updAt", lastUpdateCheck) }
