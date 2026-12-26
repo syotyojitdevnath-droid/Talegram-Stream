@@ -44,6 +44,8 @@ object Store {
         private set
     var offeredApk by mutableStateOf("")
         private set
+    var skippedUpdate by mutableStateOf("")
+        private set
     var downloadTree by mutableStateOf("")
         private set
     var accountId by mutableStateOf(0L)
@@ -74,6 +76,7 @@ object Store {
         offeredNotes = sp.getString("updNotes", "") ?: ""
         offeredPage = sp.getString("updPage", "") ?: ""
         offeredApk = sp.getString("updApk", "") ?: ""
+        skippedUpdate = sp.getString("updSkip", "") ?: ""
         downloadTree = sp.getString("dlTree", "") ?: ""
         accountId = sp.getLong("accountId", 0L)
         hidden = readHidden()
@@ -115,6 +118,10 @@ object Store {
             putString("updPage", offeredPage)
             putString("updApk", offeredApk)
         }
+    }
+    fun skipUpdate(version: String) {
+        skippedUpdate = version
+        edit { putString("updSkip", version) }
     }
     fun clearOffer() {
         offeredVersion = ""

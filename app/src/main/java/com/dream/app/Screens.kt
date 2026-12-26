@@ -98,7 +98,10 @@ fun DreamRoot() {
         AuthUi.NeedPhone -> SingleField("Phone number", "+8801XXXXXXXXX", "Send code", KeyboardType.Phone, false) { Td.submitPhone(it) }
         AuthUi.NeedCode -> SingleField("Login code", "Code sent by Telegram", "Continue", KeyboardType.Number, false) { Td.submitCode(it) }
         AuthUi.NeedPassword -> SingleField("Two-step password", "Password", "Continue", KeyboardType.Password, true) { Td.submitPassword(it) }
-        AuthUi.Ready -> MainShell()
+        AuthUi.Ready -> {
+            MainShell()
+            UpdateOfferDialog()
+        }
         is AuthUi.Error -> Center(a.msg)
     }
 }

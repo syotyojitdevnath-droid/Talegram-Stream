@@ -81,9 +81,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
 
 private enum class SettingPage { Root, Account, Storage, Hidden, Security, Appearance, Customize, Language, Downloads, Updates, About }
 
@@ -138,7 +135,7 @@ private fun SettingsHome(onOpen: (SettingPage) -> Unit) {
         "About" to listOf(SettingLink("App info", "Version, credit, GitHub", Icons.Filled.Info, SettingPage.About)),
         "Updates" to listOf(SettingLink(
             "Updates",
-            if (Store.offeredVersion.isNotBlank()) "Version ${Store.offeredVersion} is ready" else "Check Talegram-Stream for a new version",
+            if (Store.offeredVersion.isNotBlank()) "Version ${Store.offeredVersion} is ready" else "Only Talegram Stream releases",
             Icons.Filled.NewReleases,
             SettingPage.Updates
         ))
@@ -767,118 +764,179 @@ private fun DownloadsPage(onBack: () -> Unit) {
     }
 }
 
-private data class GhUpdate(val id: String, val repo: String, val title: String, val body: String, val date: String, val url: String, val tag: String)
-
-private fun githubText(url: String): String {
-    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
-        setRequestProperty("Accept", "application/vnd.github+json")
-        setRequestProperty("User-Agent", "TalegramStream")
-        connectTimeout = 12000
-        readTimeout = 12000
-    }
-    try {
-        if (conn.responseCode !in 200..299) throw IllegalStateException("GitHub ${conn.responseCode}")
-        return conn.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        conn.disconnect()
-    }
+private fun updateError(e: Exception): String = when ((e as? UpdateException)?.code) {
+    "not_found" -> "No Talegram Stream release has been published yet."
+    "no_tag" -> "The latest release has no version tag."
+    "server" -> "GitHub did not answer. Try again in a moment."
+    else -> "Could not check for updates."
 }
 
-private fun repoRank(name: String): Int {
-    val n = name.lowercase()
-    return when {
-        n.contains("talegram") -> 3
-        n.contains("stream") -> 2
-        else -> 1
-    }
-}
-
-private fun loadGithubUpdates(): List<GhUpdate> {
-    val repos = JSONArray(githubText("https://api.github.com/users/syotyojitdevnath-droid/repos?per_page=30&sort=updated"))
-    val names = ArrayList<Pair<String, String>>()
-    for (i in 0 until repos.length()) {
-        val repo = repos.getJSONObject(i)
-        names += repo.getString("name") to repo.getString("full_name")
-    }
-    names.sortByDescending { repoRank(it.first) }
-    val out = ArrayList<GhUpdate>()
-    for ((name, full) in names.take(8)) {
-        val releases = JSONArray(githubText("https://api.github.com/repos/$full/releases?per_page=10"))
-        for (i in 0 until releases.length()) {
-            val release = releases.getJSONObject(i)
-            if (release.optBoolean("draft")) continue
-            val tag = release.optString("tag_name")
-            out += GhUpdate(
-                release.optLong("id").toString(),
-                name,
-                release.optString("name").ifBlank { tag }.ifBlank { "Update" },
-                release.optString("body").trim(),
-                release.optString("published_at").take(10),
-                release.optString("html_url"),
-                tag
-            )
+@Composable
+fun UpdateOfferDialog() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val version = Store.offeredVersion
+    val show = version.isNotBlank() && version != Store.skippedUpdate && AppUpdates.newer(version, APP_VERSION)
+    var progress by remember { mutableFloatStateOf(-1f) }
+    var failed by remember { mutableStateOf("") }
+    if (!show) return
+    AlertDialog(
+        onDismissRequest = { Store.skipUpdate(version) },
+        title = { Text("Update available") },
+        text = {
+            Column {
+                Text("v$APP_VERSION → v$version")
+                if (Store.offeredNotes.isNotBlank()) {
+                    Text(Store.offeredNotes, modifier = Modifier.padding(top = 8.dp))
+                }
+                if (progress >= 0f) {
+                    LinearProgressIndicator(progress = progress.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                }
+                if (failed.isNotEmpty()) Text(failed, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { Store.skipUpdate(version) }, enabled = progress < 0f) { Text("Later") }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = progress < 0f,
+                onClick = {
+                    val apk = Store.offeredApk
+                    val page = Store.offeredPage.ifBlank { UPDATE_REPO_URL }
+                    if (apk.isBlank()) {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
+                        Store.skipUpdate(version)
+                    } else {
+                        failed = ""
+                        progress = 0f
+                        scope.launch {
+                            try {
+                                val file = withContext(Dispatchers.IO) { AppUpdates.download(ctx, apk) { progress = it } }
+                                progress = -1f
+                                AppUpdates.install(ctx, file)
+                                Store.skipUpdate(version)
+                            } catch (_: Exception) {
+                                progress = -1f
+                                failed = "Could not download the update."
+                            }
+                        }
+                    }
+                }
+            ) { Text(if (Store.offeredApk.isBlank()) "View" else "Install") }
         }
-    }
-    return out.sortedByDescending { it.date }.take(12)
+    )
 }
 
 @Composable
 private fun UpdatesPage(onBack: () -> Unit) {
     val pal = LocalPalette.current
     val ctx = LocalContext.current
-    var items by remember { mutableStateOf<List<GhUpdate>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var tick by remember { mutableStateOf(0) }
-    LaunchedEffect(tick) {
-        failed = false
-        items = null
-        try {
-            items = withContext(Dispatchers.IO) { loadGithubUpdates() }
-        } catch (_: Exception) {
-            items = emptyList()
-            failed = true
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    var progress by remember { mutableFloatStateOf(-1f) }
+    fun check() {
+        if (checking) return
+        checking = true
+        note = ""
+        scope.launch {
+            try {
+                val rel = withContext(Dispatchers.IO) { AppUpdates.fetchLatest() }
+                Store.markUpdateChecked()
+                if (AppUpdates.newer(rel.version, APP_VERSION)) {
+                    Store.offerUpdate(rel.version, rel.notes, rel.pageUrl, rel.apkUrl ?: "")
+                    note = ""
+                } else {
+                    Store.clearOffer()
+                    note = "You're up to date."
+                }
+            } catch (e: Exception) {
+                note = updateError(e)
+            }
+            checking = false
+        }
+    }
+    fun install() {
+        val apk = Store.offeredApk
+        val page = Store.offeredPage.ifBlank { UPDATE_REPO_URL }
+        if (apk.isBlank()) {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
+            return
+        }
+        progress = 0f
+        note = ""
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) { AppUpdates.download(ctx, apk) { progress = it } }
+                progress = -1f
+                AppUpdates.install(ctx, file)
+            } catch (_: Exception) {
+                progress = -1f
+                note = "Could not download the update."
+            }
         }
     }
     SubPage("Updates", onBack) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Mark(Icons.Filled.NewReleases)
-                Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Text("This build", color = pal.secondary, fontSize = 12.sp)
-                    Text(APP_NAME, color = pal.text)
-                    Text(APP_VERSION, color = pal.primary)
-                }
-                TextButton(onClick = { tick += 1 }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh", tint = pal.primary)
-                }
-            }
-        }
-        if (items == null) Text("Checking GitHub…", color = pal.secondary)
-        if (failed) Text("Could not reach GitHub. Try again in a moment.", color = pal.accent)
-        if (items != null && items!!.isEmpty() && !failed) {
-            Text("No release yet. Publish a release on your GitHub and it will show up here on its own.", color = pal.secondary)
-            Text(
-                "github.com/syotyojitdevnath-droid",
-                color = pal.primary,
-                modifier = Modifier.padding(top = 6.dp).clickable {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
-                }
-            )
-        }
-        items.orEmpty().forEach { item ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).glass().padding(14.dp)) {
-                Text("${item.repo} · ${item.tag}${if (item.date.isBlank()) "" else " · ${item.date}"}", color = pal.secondary, fontSize = 12.sp)
-                Text(item.title, color = pal.text, modifier = Modifier.padding(top = 4.dp))
-                if (item.body.isNotBlank()) Text(item.body, color = pal.secondary, modifier = Modifier.padding(top = 6.dp))
+                Text("Current version", color = pal.text, modifier = Modifier.weight(1f))
                 Text(
-                    "View on GitHub",
+                    "v$APP_VERSION",
                     color = pal.primary,
-                    modifier = Modifier.padding(top = 6.dp).clickable {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url)))
-                    }
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, pal.primary.copy(alpha = 0.4f), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
+            Text("Update source", color = pal.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, pal.text.copy(alpha = 0.14f), RoundedCornerShape(16.dp)).clickable {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)))
+                }.padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.NewReleases, contentDescription = null, tint = pal.primary, modifier = Modifier.size(18.dp))
+                Text(UPDATE_REPO, color = pal.text, modifier = Modifier.padding(start = 8.dp))
+            }
+            Text(
+                "Update checks always use this official repository. It cannot be changed.",
+                color = pal.secondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        SwitchRow(
+            Icons.Filled.Refresh,
+            "Automatic check",
+            "Look for a new Talegram Stream release while the app is open",
+            Store.autoUpdateCheck
+        ) { Store.updateAutoUpdateCheck(it) }
+        Button(
+            onClick = { check() },
+            enabled = !checking && progress < 0f,
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        ) { Text(if (checking) "Checking…" else "Check for updates") }
+        if (note.isNotEmpty()) Text(note, color = if (note == "You're up to date.") pal.primary else pal.accent, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        val offer = Store.offeredVersion
+        if (offer.isNotBlank() && AppUpdates.newer(offer, APP_VERSION)) {
+            Panel {
+                Text("Version $offer is ready", color = pal.text)
+                if (Store.offeredNotes.isNotBlank()) Text(Store.offeredNotes, color = pal.secondary, modifier = Modifier.padding(top = 6.dp))
+                if (progress >= 0f) {
+                    LinearProgressIndicator(progress = progress.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth().padding(top = 10.dp), color = pal.primary)
+                }
+                Button(onClick = { install() }, enabled = progress < 0f, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Text(if (Store.offeredApk.isBlank()) "View on GitHub" else "Install")
+                }
+            }
+        }
+        if (Store.lastUpdateCheck > 0L) {
+            Text(
+                "Last checked " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(Store.lastUpdateCheck)),
+                color = pal.secondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+            )
         }
     }
 }

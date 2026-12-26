@@ -90,7 +90,7 @@ object Td {
         p.systemLanguageCode = "en"
         p.deviceModel = "Android"
         p.systemVersion = ""
-        p.applicationVersion = "1.0.2"
+        p.applicationVersion = "1.0.3"
         send(p) { reportError(it) }
     }
 

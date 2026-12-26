@@ -66,7 +66,7 @@ object AppUpdates {
     }
 
     fun fetchLatest(): AppRelease {
-        val conn = open("https://api.github.com/repos/$repo/releases/latest")
+        val conn = open("https://api.github.com/repos/$repo/releases/latest", true)
         try {
             val code = conn.responseCode
             if (code == 404) throw UpdateException("not_found")
@@ -100,7 +100,7 @@ object AppUpdates {
     fun download(ctx: Context, url: String, onProgress: (Float) -> Unit): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "Talegram-Stream-update.apk")
-        val conn = open(url)
+        val conn = open(url, false)
         try {
             if (conn.responseCode !in 200..299) throw UpdateException("server")
             val total = conn.contentLengthLong
@@ -140,12 +140,12 @@ object AppUpdates {
         )
     }
 
-    private fun open(url: String): HttpURLConnection =
+    private fun open(url: String, api: Boolean): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("Accept", if (api) "application/vnd.github+json" else "application/octet-stream")
             setRequestProperty("User-Agent", "TalegramStream")
             connectTimeout = 15000
-            readTimeout = 60000
+            readTimeout = if (api) 20000 else 120000
         }
 }
