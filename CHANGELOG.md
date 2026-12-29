@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 (versionCode 7)
+
+- API key and phone login screens use a card layout, the app mark, and a pinned credit line: Develop By Syotyojit Dev Nath Ovi.
+- Update checks try GitHub first, then a second server when GitHub returns 403 or does not answer.
+- APK download retries once with a browser user agent if the first download is refused.
+
 ## 1.0.0 (versionCode 3)
 
 Rebrand of the Dream Android baseline to Talegram Stream. Package name unchanged.
