@@ -27,7 +27,21 @@ android {
 
     packaging { jniLibs { useLegacyPackaging = true } }
 
+    val keystorePropertiesFile = rootProject.file("signing/keystore.properties")
+    val keystoreProperties = java.util.Properties()
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+    }
+
     signingConfigs {
+        create("stable") {
+            if (keystorePropertiesFile.exists()) {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
         create("release") {
             val store = System.getenv("KEYSTORE_FILE")
             if (!store.isNullOrBlank()) {
@@ -40,10 +54,19 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
         release {
             isMinifyEnabled = false
-            if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("stable")
+            } else {
+                null
             }
         }
     }
