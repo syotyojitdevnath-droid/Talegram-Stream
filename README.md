@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.0.5" src="https://img.shields.io/badge/version-1.0.5-14b8a6">
+  <img alt="version 1.0.4" src="https://img.shields.io/badge/version-1.0.4-14b8a6">
   <img alt="Android 8 or newer" src="https://img.shields.io/badge/Android-8%2B-3DDC84">
   <img alt="arm64" src="https://img.shields.io/badge/ABI-arm64--v8a-111111">
   <a href="LICENSE"><img alt="all rights reserved" src="https://img.shields.io/badge/license-all%20rights%20reserved-555555"></a>
@@ -25,12 +25,12 @@
 <p align="center">
   <a href="https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg"><b>Download the app</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest">GitHub release</a>
+  <a href="https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest">GitHub release 1.0.4</a>
 </p>
 
 Talegram Stream is an Android app for watching videos and photos that were posted in Telegram channels. You sign in with your own Telegram account. The app then shows the channels you already belong to, plays the video straight from Telegram, and saves a file only when you tap download.
 
-It is not a full Telegram messenger. There is no normal chat list and no official Telegram logo. The visible name is Talegram Stream. Under the hood the package is still `com.dream.app`, version **1.0.5** (versionCode 8). It talks to Telegram through [TDLib](https://github.com/tdlib/td), so login, channels, and media are the real Telegram service, not a copy stored on another server.
+It is not a full Telegram messenger. There is no normal chat list and no official Telegram logo. The visible name is Talegram Stream. Under the hood the package is still `com.dream.app`, version **1.0.4** (versionCode 7). It talks to Telegram through [TDLib](https://github.com/tdlib/td), so login, channels, and media are the real Telegram service, not a copy stored on another server.
 
 This is an independent app by Syotyojit Dev Nath Ovi. It is not made or endorsed by Telegram.
 

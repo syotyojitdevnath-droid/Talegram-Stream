@@ -1,11 +1,5 @@
 # Changelog
 
-## 1.0.5 (versionCode 8)
-
-- The signing key is no longer stored in the repository. GitHub Actions signs the APK from private secrets, with the same key every time.
-- This key is new. A phone that has 1.0.4 installed has to uninstall that copy once, then install 1.0.5. Updates after that install on top.
-
-
 ## 1.0.4 (versionCode 7)
 
 - API key and phone login screens use a card layout, the app mark, and a pinned credit line: Develop By Syotyojit Dev Nath Ovi.
