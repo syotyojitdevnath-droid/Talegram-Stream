@@ -37,7 +37,19 @@ the Telegram API Terms of Service:
 https://core.telegram.org/api/terms
 
 
-3. Other third-party software
+3. Help building it
+
+Parts of Talegram Stream were written with help from Grok, ChatGPT, and Claude.
+Thank you to those tools, and to the people who build them.
+
+That help is a credit, not a share of ownership. Grok, ChatGPT, and Claude are
+not authors or copyright holders of this project. The copyright in Talegram
+Stream's own work stays with Syotyojit Dev Nath Ovi.
+
+The same line is shown in the app: "With help from Grok AI, ChatGPT & Claude".
+
+
+4. Other third-party software
 
 Libraries shipped with or used by this project stay under their own licenses.
 This file does not change those licenses.
@@ -56,7 +68,7 @@ This file does not change those licenses.
   https://www.apache.org/licenses/LICENSE-2.0
 
 
-4. No warranty
+5. No warranty
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

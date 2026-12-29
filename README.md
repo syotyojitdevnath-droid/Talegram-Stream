@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 Syotyojit Dev Nath Ovi. All rights reserved.
 This public repository may be viewed. The code may not be copied, modified, redistributed, or sold.
-Telegram's servers and TDLib belong to Telegram. The full notice and thanks are in [LICENSE](LICENSE).
+Telegram's servers and TDLib belong to Telegram. Grok, ChatGPT, and Claude helped build the app. The full notice and thanks are in [LICENSE](LICENSE).
 
 Android app (package `com.dream.app`, version **1.0.0** / versionCode **3**) that streams channel video and photos through TDLib. The visible name is Talegram Stream. The Gradle project name stays `Dream` so the existing CI identity checks still match.
 
