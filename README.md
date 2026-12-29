@@ -1,4 +1,63 @@
-# Talegram Stream
+<p align="center">
+  <img src="docs/download.jpg" alt="" width="92">
+</p>
+
+<h1 align="center">Talegram Stream</h1>
+
+<p align="center">
+  Telegram channel video and photos, on your phone.<br>
+  টেলিগ্রাম চ্যানেলের ভিডিও আর ছবি, একটা অ্যাপে।
+</p>
+
+<p align="center">
+  <img alt="version 1.0.4" src="https://img.shields.io/badge/version-1.0.4-14b8a6">
+  <img alt="Android 8 or newer" src="https://img.shields.io/badge/Android-8%2B-3DDC84">
+  <img alt="arm64" src="https://img.shields.io/badge/ABI-arm64--v8a-111111">
+  <a href="LICENSE"><img alt="all rights reserved" src="https://img.shields.io/badge/license-all%20rights%20reserved-555555"></a>
+</p>
+
+<p align="center">
+  <a href="https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg">
+    <img src="docs/download.jpg" alt="Download Talegram Stream" width="460">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg"><b>Download</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest">GitHub release</a>
+</p>
+
+Talegram Stream plays channel video and photos through Telegram. Sign in with your API key and phone number, open a channel, and watch. Files download only when you ask.
+
+## What it does
+
+| | |
+|---|---|
+| Watch | Channel video and photos, without saving them first |
+| Lock | PIN and fingerprint, off until you turn them on |
+| Privacy | Hidden channels, and a screen lock while the app is in the background |
+| Save | Downloads go to a folder you choose |
+| Update | The app checks GitHub, then a backup server if GitHub says no |
+
+The phone app is version **1.0.4**. Android 8 or newer, arm64.
+
+If Android says the signatures do not match, uninstall the old copy once and install this one. After that, newer versions install on top.
+
+## Credit
+
+Developed by **Syotyojit Dev Nath Ovi**.
+
+Built with help from Grok, ChatGPT, and Claude. The app connects to Telegram through [TDLib](https://github.com/tdlib/td). Thank you to Telegram, and to the people who maintain TDLib. This is not an official Telegram app.
+
+## License
+
+Copyright (c) 2026 Syotyojit Dev Nath Ovi. All rights reserved.
+
+You can read this public repository. You may not copy it, change it, share it, or sell it. Telegram's servers and TDLib stay under Telegram's own terms. The full notice is in [LICENSE](LICENSE).
+
+<details>
+<summary>Build and CI notes</summary>
 
 Copyright (c) 2026 Syotyojit Dev Nath Ovi. All rights reserved.
 This public repository may be viewed. The code may not be copied, modified, redistributed, or sold.
@@ -215,3 +274,5 @@ only the resolved commit travels (dotenv `TD_COMMIT`, mapped to `TD_COMMIT_INPUT
 * That the app's Kotlin code compiles against the TDLib built from upstream master.
 * GitLab cache behaviour for a large `td/` directory on SaaS runners.
 * Installing the APK on a real device or emulator.
+
+</details>
