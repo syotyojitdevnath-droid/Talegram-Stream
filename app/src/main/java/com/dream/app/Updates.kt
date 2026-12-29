@@ -22,7 +22,11 @@ data class AppRelease(
 
 class UpdateException(val code: String) : Exception(code)
 
-/** Checks https://github.com/syotyojitdevnath-droid/Talegram-Stream and installs its APK. */
+/**
+ * Two independent update checks.
+ * 1. GitHub Releases API.
+ * 2. ungh.cc, which reads the same releases from another host when GitHub answers 403.
+ */
 object AppUpdates {
     const val INTERVAL_MS = 6 * 60 * 60 * 1000L
     private val repo = "syotyojitdevnath-droid/Talegram-Stream"
@@ -66,10 +70,30 @@ object AppUpdates {
     }
 
     fun fetchLatest(): AppRelease {
-        val conn = open("https://api.github.com/repos/$repo/releases/latest", true)
+        var primary: UpdateException? = null
+        try {
+            return fetchGithub()
+        } catch (e: UpdateException) {
+            primary = e
+        } catch (_: Exception) {
+            primary = UpdateException("server")
+        }
+        try {
+            return fetchBackup()
+        } catch (e: UpdateException) {
+            if (primary?.code == "not_found" && e.code == "not_found") throw e
+            throw UpdateException(if (primary?.code == "forbidden" || e.code == "forbidden") "forbidden" else "server")
+        } catch (_: Exception) {
+            throw primary ?: UpdateException("server")
+        }
+    }
+
+    private fun fetchGithub(): AppRelease {
+        val conn = open("https://api.github.com/repos/$repo/releases/latest", api = true)
         try {
             val code = conn.responseCode
             if (code == 404) throw UpdateException("not_found")
+            if (code == 403 || code == 429) throw UpdateException("forbidden")
             if (code !in 200..299) throw UpdateException("server")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val version = json.optString("tag_name").ifBlank { json.optString("name") }.trim()
@@ -86,23 +110,63 @@ object AppUpdates {
                 }
             }
             val page = json.optString("html_url").ifBlank { "https://github.com/$repo/releases/latest" }
-            return AppRelease(
-                version.removePrefix("v").removePrefix("V"),
-                json.optString("body").trim(),
-                page,
-                apk
-            )
+            return AppRelease(cleanVersion(version), json.optString("body").trim(), page, apk)
         } finally {
             conn.disconnect()
         }
     }
 
+    private fun fetchBackup(): AppRelease {
+        val conn = open("https://ungh.cc/repos/$repo/releases/latest", api = true)
+        try {
+            val code = conn.responseCode
+            if (code == 404) throw UpdateException("not_found")
+            if (code == 403 || code == 429) throw UpdateException("forbidden")
+            if (code !in 200..299) throw UpdateException("server")
+            val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val json = root.optJSONObject("release") ?: root
+            val version = json.optString("tag").ifBlank { json.optString("name") }.trim()
+            if (version.isBlank()) throw UpdateException("no_tag")
+            val assets = json.optJSONArray("assets")
+            var apk: String? = null
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(i)
+                    val name = asset.optString("name")
+                    val url = asset.optString("downloadUrl").ifBlank { asset.optString("browser_download_url") }
+                    val type = asset.optString("contentType")
+                    if (url.isNotBlank() && (name.endsWith(".apk", true) || type.contains("android.package-archive"))) {
+                        apk = url
+                        break
+                    }
+                }
+            }
+            val tag = version.trim().let { if (it.startsWith("v") || it.startsWith("V")) it else "v$it" }
+            val page = "https://github.com/$repo/releases/tag/$tag"
+            return AppRelease(cleanVersion(version), json.optString("markdown").ifBlank { json.optString("body") }.trim(), page, apk)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun cleanVersion(version: String) = version.trim().removePrefix("v").removePrefix("V")
+
     fun download(ctx: Context, url: String, onProgress: (Float) -> Unit): File {
+        try {
+            return downloadOnce(ctx, url, "TalegramStream", onProgress)
+        } catch (_: Exception) {
+            return downloadOnce(ctx, url, "Mozilla/5.0 (Linux; Android) TalegramStream", onProgress)
+        }
+    }
+
+    private fun downloadOnce(ctx: Context, url: String, agent: String, onProgress: (Float) -> Unit): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "Talegram-Stream-update.apk")
-        val conn = open(url, false)
+        val conn = open(url, api = false, agent = agent)
         try {
-            if (conn.responseCode !in 200..299) throw UpdateException("server")
+            val code = conn.responseCode
+            if (code == 403 || code == 429) throw UpdateException("forbidden")
+            if (code !in 200..299) throw UpdateException("server")
             val total = conn.contentLengthLong
             conn.inputStream.use { input ->
                 FileOutputStream(out).use { output ->
@@ -140,12 +204,27 @@ object AppUpdates {
         )
     }
 
-    private fun open(url: String, api: Boolean): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", if (api) "application/vnd.github+json" else "application/octet-stream")
-            setRequestProperty("User-Agent", "TalegramStream")
-            connectTimeout = 15000
-            readTimeout = if (api) 20000 else 120000
+    private fun open(url: String, api: Boolean, agent: String = "TalegramStream"): HttpURLConnection {
+        var current = url
+        var redirects = 0
+        while (true) {
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", agent)
+                setRequestProperty("Accept", if (api) "application/vnd.github+json" else "*/*")
+                if (api) setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                connectTimeout = 15000
+                readTimeout = if (api) 20000 else 120000
+            }
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 303, 307, 308) && redirects < 5) {
+                val next = conn.getHeaderField("Location") ?: throw UpdateException("server")
+                conn.disconnect()
+                current = URL(URL(current), next).toString()
+                redirects++
+                continue
+            }
+            return conn
         }
+    }
 }
