@@ -40,7 +40,7 @@ The picture above opens the download folder on Mega:
 
 [https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg](https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg)
 
-The same build is also attached to the [GitHub release](https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest). Use either one. The file is a debug APK for arm64 phones, Android 8 or newer.
+The same build is also attached to the [GitHub release](https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest). Use either one. The file is a release APK for arm64 phones, Android 8 or newer.
 
 Install it, open it, and sign in. If Android says the signatures do not match, that phone still has an older Talegram Stream that was signed with a different key. Uninstall that old copy once, then install this one. Login on that phone starts again. After this version is on the phone, later updates can install on top of it.
 
@@ -131,12 +131,12 @@ TDLib stays pinned to `ba53e6aefe05047ca11c476bfad519c5d580e7d5` by the GitHub w
 
 The layout-review web preview lives in `preview/`. It is not the installable app.
 
-GitHub Actions, once you push this tree yourself, uploads:
+GitHub Actions uploads:
 
 - `Talegram-Stream-release-apk` from the APK job
 - `Talegram-Stream-source` (`dist/Talegram-Stream-source.zip` plus its `.sha256`)
 
-Nothing has been pushed. GitLab backup was not deleted or disabled.
+The current phone build is release 1.0.5. GitLab does not upload a debug APK.
 
 ---
 

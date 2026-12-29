@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the Debug APK from the finished TDLib (artifact tdlib-out/) and verifies it.
+# Builds the release APK from the finished TDLib (artifact tdlib-out/) and verifies it.
+# A debug APK is not produced. Without the signing variables this job does not emit an installable file.
 set -euo pipefail
 cd "${CI_PROJECT_DIR:-.}"
 # shellcheck source=gitlab-env.sh
@@ -9,10 +10,15 @@ TD=ci/scripts/td.sh
 [ -s tdlib-out/libs/arm64-v8a/libtdjni.so ] || { echo "ERROR: tdlib-out/ is missing. The TDLib job did not deliver its artifact."; exit 1; }
 [ -s tdlib-out/java/org/drinkless/tdlib/TdApi.java ] || { echo "ERROR: TdApi.java missing in tdlib-out/"; exit 1; }
 
-bash ci/scripts/validate-project.sh        # project identity (package, SDK levels, ABI, plugin versions)
+if [ -z "${KEYSTORE_BASE64:-}" ] || [ -z "${KEYSTORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ] || [ -z "${KEY_PASSWORD:-}" ]; then
+  echo "Release signing variables are not set. Skipping the APK so a debug build is not published."
+  exit 0
+fi
+
+bash ci/scripts/validate-project.sh
 bash ci/scripts/deps.sh full
 bash ci/scripts/diag.sh snapshot before-apk
-bash $TD setup          # same commit as the TDLib jobs (dotenv), gives us the upstream SDK downloader
+bash $TD setup
 bash $TD sdk
 # shellcheck source=android-sdk.sh
 source ci/scripts/android-sdk.sh
@@ -24,5 +30,8 @@ cp -r tdlib-out/java/. app/src/main/java/
 cp -r tdlib-out/libs/. app/src/main/jniLibs/
 find app/src/main/jniLibs -type f -exec ls -la {} \;
 
-gradle assembleDebug --no-daemon --stacktrace
-bash ci/scripts/verify-apk.sh
+umask 077
+printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${TMPDIR:-/tmp}/talegram-release.keystore"
+export KEYSTORE_FILE="${TMPDIR:-/tmp}/talegram-release.keystore"
+gradle assembleRelease --no-daemon --stacktrace
+bash ci/scripts/verify-apk.sh app/build/outputs/apk/release/app-release.apk
