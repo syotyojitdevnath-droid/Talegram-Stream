@@ -1,19 +1,62 @@
+Talegram Stream
 Copyright (c) 2026 Syotyojit Dev Nath Ovi
 
 All rights reserved.
 
-This repository is public so that the source can be viewed. Viewing it here
+
+1. This project's own work
+
+The Talegram Stream application, its screens, and the project files written
+for it are the work of Syotyojit Dev Nath Ovi.
+
+This repository is public so that the source can be read here. Reading it
 does not grant any other right.
 
 You may not copy, modify, merge, publish, distribute, sublicense, sell, or
-use this software, in whole or in part, to build another product or service.
+reuse this work, in whole or in part, to build another product or service.
 
-Third-party components included with or used by this project stay under their
-own licenses. Those licenses are not changed by this notice. In particular:
 
-- TDLib (libtdjni) is under the Boost Software License 1.0.
-- AndroidX, Jetpack Compose, Media3, and kotlinx-coroutines are under the
-  Apache License 2.0.
+2. Telegram
+
+Talegram Stream connects to Telegram's servers to sign in and to load channel
+video and photos. It does that through TDLib, the library Telegram publishes
+for client apps.
+
+Thank you to Telegram, and to the people who build and maintain TDLib, for
+the service and the library this app is built on.
+
+Telegram and TDLib are not part of this copyright. The Telegram name, logo,
+servers, and service belong to Telegram (Telegram FZ-LLC and its related
+companies). TDLib is their library, released under the Boost Software
+License 1.0. This notice does not give anyone Telegram's rights, and it does
+not make Talegram Stream an official or endorsed Telegram client.
+
+Anyone who uses the app also has to follow Telegram's own rules, including
+the Telegram API Terms of Service:
+
+https://core.telegram.org/api/terms
+
+
+3. Other third-party software
+
+Libraries shipped with or used by this project stay under their own licenses.
+This file does not change those licenses.
+
+- TDLib (the org.drinkless.tdlib sources and libtdjni.so)
+  Boost Software License 1.0
+  https://github.com/tdlib/td
+  https://www.boost.org/LICENSE_1_0.txt
+
+- AndroidX, Jetpack Compose, Media3, and the Android Gradle Plugin
+  Apache License 2.0
+  https://www.apache.org/licenses/LICENSE-2.0
+
+- Kotlin and kotlinx-coroutines
+  Apache License 2.0
+  https://www.apache.org/licenses/LICENSE-2.0
+
+
+4. No warranty
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -21,3 +64,6 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
 ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Telegram's service can change, refuse a connection, or be unavailable. That
+is outside this project's control.
