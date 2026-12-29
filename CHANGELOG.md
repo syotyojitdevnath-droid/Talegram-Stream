@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 (versionCode 8)
+
+- Update APKs are downloaded only from this GitHub repository. The backup server can report a new version, but it cannot choose the file address.
+- The published build is a release APK, so it is not a debuggable debug build.
+- The signing key is new and is not stored in the repository. A phone with 1.0.4 has to uninstall that copy once, then install 1.0.5. Later updates install on top.
+
 ## 1.0.4 (versionCode 7)
 
 - API key and phone login screens use a card layout, the app mark, and a pinned credit line: Develop By Syotyojit Dev Nath Ovi.

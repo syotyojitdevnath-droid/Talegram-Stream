@@ -283,47 +283,31 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Verify APK
-        run: |
-          # ANDROID_HOME is preinstalled on GitHub runners; aapt2/apksigner come from its build-tools
-          bash ci/scripts/validate-project.sh
-          bash ci/scripts/verify-apk.sh
-
-      - name: Release signing is configured
-        id: sign
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
-
       - name: Build release APK
-        if: steps.sign.outputs.present == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Signing secrets are missing. Refusing to build an APK with a temporary key."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
           gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          bash ci/scripts/validate-project.sh
           bash ci/scripts/verify-apk.sh app/build/outputs/apk/release/app-release.apk
 
       - uses: actions/upload-artifact@v4
-        if: steps.sign.outputs.present == 'true'
         with:
           name: Talegram-Stream-release-apk
           path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Talegram-Stream-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
 

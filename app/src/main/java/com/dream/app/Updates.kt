@@ -104,7 +104,7 @@ object AppUpdates {
                 for (i in 0 until assets.length()) {
                     val asset = assets.getJSONObject(i)
                     if (asset.optString("name").endsWith(".apk", true)) {
-                        apk = asset.optString("browser_download_url").ifBlank { null }
+                        apk = trustedApkUrl(asset.optString("browser_download_url"))
                         break
                     }
                 }
@@ -133,10 +133,8 @@ object AppUpdates {
                 for (i in 0 until assets.length()) {
                     val asset = assets.getJSONObject(i)
                     val name = asset.optString("name")
-                    val url = asset.optString("downloadUrl").ifBlank { asset.optString("browser_download_url") }
-                    val type = asset.optString("contentType")
-                    if (url.isNotBlank() && (name.endsWith(".apk", true) || type.contains("android.package-archive"))) {
-                        apk = url
+                    if (name.endsWith(".apk", true)) {
+                        apk = githubApkUrl(version, name)
                         break
                     }
                 }
@@ -149,11 +147,49 @@ object AppUpdates {
         }
     }
 
+
+    private fun trustedApkUrl(url: String?): String? {
+        if (url.isNullOrBlank()) return null
+        val u = try { URL(url) } catch (_: Exception) { return null }
+        if (!u.protocol.equals("https", true)) return null
+        if (!u.host.equals("github.com", true)) return null
+        val path = u.path ?: return null
+        val name = path.substringAfterLast('/')
+        if (!path.startsWith("/$repo/releases/download/")) return null
+        if (path.contains("..") || !name.endsWith(".apk", true)) return null
+        if (!name.matches(Regex("[A-Za-z0-9._+-]+"))) return null
+        return url
+    }
+
+    /** Backup servers may say a version exists. They never choose where the APK is downloaded. */
+    private fun githubApkUrl(version: String, assetName: String): String? {
+        val tag = version.trim().let { if (it.startsWith("v") || it.startsWith("V")) it else "v$it" }
+        val name = assetName.substringAfterLast('/').trim()
+        if (!tag.matches(Regex("[A-Za-z0-9._+-]+"))) return null
+        return trustedApkUrl("https://github.com/$repo/releases/download/$tag/$name")
+    }
+
+    private fun allowed(url: String, api: Boolean): Boolean {
+        val u = try { URL(url) } catch (_: Exception) { return false }
+        if (!u.protocol.equals("https", true)) return false
+        val host = u.host?.lowercase() ?: return false
+        if (api) return host == "api.github.com" || host == "ungh.cc"
+        if (host == "github.com") return trustedApkUrl(url) != null
+        return host in setOf(
+            "release-assets.githubusercontent.com",
+            "objects.githubusercontent.com",
+            "github-releases.githubusercontent.com"
+        )
+    }
+
     private fun cleanVersion(version: String) = version.trim().removePrefix("v").removePrefix("V")
 
     fun download(ctx: Context, url: String, onProgress: (Float) -> Unit): File {
+        if (trustedApkUrl(url) == null) throw UpdateException("server")
         try {
             return downloadOnce(ctx, url, "TalegramStream", onProgress)
+        } catch (e: UpdateException) {
+            throw e
         } catch (_: Exception) {
             return downloadOnce(ctx, url, "Mozilla/5.0 (Linux; Android) TalegramStream", onProgress)
         }
@@ -208,6 +244,7 @@ object AppUpdates {
         var current = url
         var redirects = 0
         while (true) {
+            if (!allowed(current, api)) throw UpdateException("server")
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", agent)

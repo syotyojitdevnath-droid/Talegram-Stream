@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.0.4" src="https://img.shields.io/badge/version-1.0.4-14b8a6">
+  <img alt="version 1.0.5" src="https://img.shields.io/badge/version-1.0.5-14b8a6">
   <img alt="Android 8 or newer" src="https://img.shields.io/badge/Android-8%2B-3DDC84">
   <img alt="arm64" src="https://img.shields.io/badge/ABI-arm64--v8a-111111">
   <a href="LICENSE"><img alt="all rights reserved" src="https://img.shields.io/badge/license-all%20rights%20reserved-555555"></a>
@@ -25,12 +25,12 @@
 <p align="center">
   <a href="https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg"><b>Download the app</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest">GitHub release 1.0.4</a>
+  <a href="https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest">GitHub release 1.0.5</a>
 </p>
 
 Talegram Stream is an Android app for watching videos and photos that were posted in Telegram channels. You sign in with your own Telegram account. The app then shows the channels you already belong to, plays the video straight from Telegram, and saves a file only when you tap download.
 
-It is not a full Telegram messenger. There is no normal chat list and no official Telegram logo. The visible name is Talegram Stream. Under the hood the package is still `com.dream.app`, version **1.0.4** (versionCode 7). It talks to Telegram through [TDLib](https://github.com/tdlib/td), so login, channels, and media are the real Telegram service, not a copy stored on another server.
+It is not a full Telegram messenger. There is no normal chat list and no official Telegram logo. The visible name is Talegram Stream. Under the hood the package is still `com.dream.app`, version **1.0.5** (versionCode 8). It talks to Telegram through [TDLib](https://github.com/tdlib/td), so login, channels, and media are the real Telegram service, not a copy stored on another server.
 
 This is an independent app by Syotyojit Dev Nath Ovi. It is not made or endorsed by Telegram.
 
@@ -133,7 +133,7 @@ The layout-review web preview lives in `preview/`. It is not the installable app
 
 GitHub Actions, once you push this tree yourself, uploads:
 
-- `Talegram-Stream-debug-apk` from the APK job
+- `Talegram-Stream-release-apk` from the APK job
 - `Talegram-Stream-source` (`dist/Talegram-Stream-source.zip` plus its `.sha256`)
 
 Nothing has been pushed. GitLab backup was not deleted or disabled.
@@ -184,7 +184,7 @@ td-resolve -> upstream-check -> tdlib-chunk-1 -> ... -> tdlib-chunk-6 -> apk
 | `td-resolve` | Pins ONE upstream TDLib commit for the whole pipeline (`ci/tdlib-commit.txt`, else `TD_COMMIT_PIN`, else upstream HEAD) and passes it on (dotenv). |
 | `upstream-check` | Runs the real patch logic on the real upstream files of the pinned commit (a few minutes). Writes `diag/patch-status.md` and `diag/upstream-verification.md`. Chunk 1 waits for it. |
 | `tdlib-chunk-N` | Setup, then (a) use the completed-output cache, or (b) verify a finished build, or (c) compile one time-boxed chunk. |
-| `apk` | Validates the project identity, installs Gradle 8.9 (sha256 verified), prepares the SDK, builds `assembleDebug`, verifies the APK. |
+| `apk` | Validates the project identity, installs Gradle 8.9 (sha256 verified), prepares the SDK, builds `assembleRelease`, verifies the APK. |
 
 Every chunk job also runs `ci/scripts/report.sh` in `after_script`, so even a failed or OOM job leaves `diag/report.md`.
 
