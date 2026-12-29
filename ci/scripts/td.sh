@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TDLib build helper for the Dream project. Works on GitLab CI and GitHub Actions.
+# TDLib build helper for the Talegram Stream project. Works on GitLab CI and GitHub Actions.
 #
 #   td.sh params        choose ninja jobs / link threads for this machine
 #   td.sh setup         resolve + adopt + patch + paths (everything needed before compiling)

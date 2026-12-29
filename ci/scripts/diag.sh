@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Diagnostics helpers for the Dream build (GitLab CI and GitHub Actions).
+# Diagnostics helpers for the Talegram Stream build (GitLab CI and GitHub Actions).
 #   diag.sh snapshot <label>   memory, swap, disk, cgroup, processes, OOM counters
 #   diag.sh monitor            loop that samples memory + top processes (run in background)
 # Can also be sourced to use the functions.

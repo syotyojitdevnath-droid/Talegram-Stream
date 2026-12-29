@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local tests for the Dream CI scripts. They run against a MOCK upstream TDLib repository and a fake
+# Local tests for the Talegram Stream CI scripts. They run against a MOCK upstream TDLib repository and a fake
 # ninja, so they test our logic (environment flow, cache identity, patching, resume, signals, APK
 # checks). They do NOT compile TDLib and do NOT replace a real pipeline run.
 set -uo pipefail

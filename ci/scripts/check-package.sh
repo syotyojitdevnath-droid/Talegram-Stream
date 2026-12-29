@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a Dream project ZIP: integrity, required files present, nothing generated or temporary inside.
+# Checks a Talegram Stream project ZIP: integrity, required files present, nothing generated or temporary inside.
 set -uo pipefail
 zip="${1:?usage: check-package.sh <zip>}"
 fails=0

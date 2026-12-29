@@ -163,7 +163,7 @@ RESULT: 114 passed, 0 failed
   PASS  project name and :app module
   PASS  AndroidX enabled
   PASS  manifest declares MainActivity, INTERNET, USE_BIOMETRIC
-  PASS  app label is Dream
+  PASS  app label is Talegram Stream
   PASS  launcher icon resources exist
   PASS  GitLab CI uses Gradle 8.9 (AGP 8.5.2 needs >= 8.7)
   PASS  GitLab CI uses a JDK 17 image

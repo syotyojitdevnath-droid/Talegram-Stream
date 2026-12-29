@@ -269,8 +269,8 @@ jobs:
           path: tdlib-out
           key: ${{ steps.key.outputs.final_key }}
 
-      # ---------- Dream app (unchanged Gradle configuration) ----------
-      - name: Add TDLib to the Dream app
+      # ---------- Talegram Stream app (unchanged Gradle configuration) ----------
+      - name: Add TDLib to the Talegram Stream app
         run: |
           test -s tdlib-out/java/org/drinkless/tdlib/TdApi.java
           test -s "tdlib-out/libs/$TD_ABI/libtdjni.so"

@@ -4,7 +4,7 @@ Package `com.dream.app`. Version 1.0.0 (versionCode 3). TDLib `applicationVersio
 
 This list is what the Kotlin source does. It is not a device test report. See `TEST_REPORT.md`.
 
-## Kept from Dream
+## Kept from the original app
 
 - Telegram login through TDLib (phone, code, password, encrypted api_id / api_hash).
 - Joined public and private channels via `GetChats` / `GetChat` / `GetSupergroup.isChannel`.

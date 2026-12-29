@@ -1,4 +1,4 @@
-# Dream - GitLab CI/CD (GitLab SaaS Linux runners: 2 vCPU, ~8 GB RAM)
+# Talegram Stream - GitLab CI/CD (GitLab SaaS Linux runners: 2 vCPU, ~8 GB RAM)
 #
 # Pipeline:  td-resolve -> upstream-check -> tdlib-chunk-1 ... tdlib-chunk-6 -> apk
 #   * td-resolve    pins ONE upstream TDLib commit for the whole pipeline
@@ -221,7 +221,7 @@ apk:
     - bash ci/scripts/report.sh || true
   artifacts:
     when: always
-    name: "dream-debug-apk"
+    name: "talegram-stream-debug-apk"
     expire_in: 30 days
     paths:
       - app/build/outputs/apk/debug/*.apk

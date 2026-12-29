@@ -8,7 +8,7 @@
 
 ## 1.0.0 (versionCode 3)
 
-Rebrand of the Dream Android baseline to Talegram Stream. Package name unchanged.
+Rebrand of the original Android baseline to Talegram Stream. Package name unchanged.
 
 - Original static launcher icon: mint stream arc and gold play. Unlock screen draws the same mark. Not an official logo and not an MP4.
 - Search fields (Open Link, channel filter, caption search) have a leading search icon and stay fully rounded.
@@ -26,4 +26,4 @@ Rebrand of the Dream Android baseline to Talegram Stream. Package name unchanged
 
 ## 0.2.0
 
-Dream baseline shipped in the master ZIP: TDLib login, channel grid, link resolve, streaming, always-on secure flag, biometric gate.
+Original baseline shipped in the master ZIP: TDLib login, channel grid, link resolve, streaming, always-on secure flag, biometric gate.

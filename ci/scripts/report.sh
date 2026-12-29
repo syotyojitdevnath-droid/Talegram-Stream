@@ -22,7 +22,7 @@ elif [ "$peak_mb" -gt 0 ] && [ "$total_mb" -gt 0 ] && [ $((peak_mb * 100 / total
 elif [ "${CI_JOB_STATUS:-}" = "failed" ] || [ "${CI_JOB_STATUS:-}" = "canceled" ]; then verdict="job ${CI_JOB_STATUS}: see the chunk summary and the log evidence below"; fi
 latest=$(ls -t "$DIAG_DIR"/build-tdlib-chunk*.log 2>/dev/null | head -1)
 {
-  echo "# Dream build report"
+  echo "# Talegram Stream build report"
   echo
   echo "- job: ${CI_JOB_NAME:-${GITHUB_JOB:-local}}  status: ${CI_JOB_STATUS:-unknown}  elapsed: $(elapsed_min) min (limit ${JOB_TIMEOUT_MIN:-?} min)"
   echo "- **verdict: $verdict**"

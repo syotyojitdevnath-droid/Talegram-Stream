@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg">
-    <img src="docs/download.jpg" alt="Download Talegram Stream" width="460">
+    <img src="docs/download.jpg" alt="Download Talegram Stream" width="280">
   </a>
 </p>
 
@@ -111,7 +111,7 @@ Copyright (c) 2026 Syotyojit Dev Nath Ovi. All rights reserved.
 This public repository may be viewed. The code may not be copied, modified, redistributed, or sold.
 Telegram's servers and TDLib belong to Telegram. Grok, ChatGPT, and Claude helped build the app. The full notice and thanks are in [LICENSE](LICENSE).
 
-Android app (package `com.dream.app`, version **1.0.0** / versionCode **3**) that streams channel video and photos through TDLib. The visible name is Talegram Stream. The Gradle project name stays `Dream` so the existing CI identity checks still match.
+Android app (package `com.dream.app`, version **1.0.0** / versionCode **3**) that streams channel video and photos through TDLib. The visible name is Talegram Stream. The internal Gradle project name is left unchanged so the build identity check still matches.
 
 The interactive preview in this workspace is a **layout review with sample channels**. It is not connected to Telegram. The installable app is the Android project in this tree. No APK was produced here: this machine has no Android SDK, NDK, or Gradle wrapper run.
 
@@ -119,7 +119,7 @@ Developer credit on the unlock screen only: “Develop By Syotyojit Dev Nath Ovi
 
 The launcher icon is an original mark (mint ring, gold play). The master ZIP did not contain an official logo, so none is claimed.
 
-## What changed from the Dream baseline
+## What changed from the original baseline
 
 Bottom navigation is My Channels, Open Link, and Settings. Open Link is only the title, a rounded field, and Search. Cache, hidden channels, and logout live in Settings. PIN and biometric are off until the user turns them on. Screenshots are allowed unless Background Security is on, and then `FLAG_SECURE` is set only while the app is paused. Video uses a TextureView and swipe up/down moves through the current list. Downloads are user-started and go to a chosen folder, MediaStore (`Movies`/`Pictures`/`TalegramStream`), or app storage. See `FEATURES.md` and `BUILD_REPORT.md`.
 
@@ -140,7 +140,7 @@ Nothing has been pushed. GitLab backup was not deleted or disabled.
 
 ---
 
-# Dream (original CI notes)
+# Talegram Stream (original CI notes)
 
 Android app (Kotlin, Jetpack Compose) that streams videos and photos from Telegram channels without
 downloading them. Package `com.dream.app`, native library TDLib (`libtdjni.so`, arm64-v8a only).

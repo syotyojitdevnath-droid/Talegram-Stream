@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Static validation of the Android/Gradle configuration against the Dream project identity.
+# Static validation of the Android/Gradle configuration against the Talegram Stream project identity.
 # (Does not run Gradle. A real Gradle run happens in the apk job.)
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
