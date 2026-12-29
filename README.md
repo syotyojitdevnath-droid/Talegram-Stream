@@ -19,38 +19,86 @@
 </p>
 
 <p align="center">
-  <a href="https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg"><b>Download</b></a>
+  <a href="https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg"><b>Download the app</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest">GitHub release</a>
+  <a href="https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest">GitHub release 1.0.4</a>
 </p>
 
-Talegram Stream plays channel video and photos through Telegram. Sign in with your API key and phone number, open a channel, and watch. Files download only when you ask.
+Talegram Stream is an Android app for watching videos and photos that were posted in Telegram channels. You sign in with your own Telegram account. The app then shows the channels you already belong to, plays the video straight from Telegram, and saves a file only when you tap download.
 
-## What it does
+It is not a full Telegram messenger. There is no normal chat list and no official Telegram logo. The visible name is Talegram Stream. Under the hood the package is still `com.dream.app`, version **1.0.4** (versionCode 7). It talks to Telegram through [TDLib](https://github.com/tdlib/td), so login, channels, and media are the real Telegram service, not a copy stored on another server.
 
-| | |
-|---|---|
-| Watch | Channel video and photos, without saving them first |
-| Lock | PIN and fingerprint, off until you turn them on |
-| Privacy | Hidden channels, and a screen lock while the app is in the background |
-| Save | Downloads go to a folder you choose |
-| Update | The app checks GitHub, then a backup server if GitHub says no |
+This is an independent app by Syotyojit Dev Nath Ovi. It is not made or endorsed by Telegram.
 
-The phone app is version **1.0.4**. Android 8 or newer, arm64.
+## Download
 
-If Android says the signatures do not match, uninstall the old copy once and install this one. After that, newer versions install on top.
+The picture above opens the download folder on Mega:
 
-## Credit
+[https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg](https://mega.nz/folder/gA12HYrT#YOZUN69PzpwVVuLrjXxARg)
+
+The same build is also attached to the [GitHub release](https://github.com/syotyojitdevnath-droid/Talegram-Stream/releases/latest). Use either one. The file is a debug APK for arm64 phones, Android 8 or newer.
+
+Install it, open it, and sign in. If Android says the signatures do not match, that phone still has an older Talegram Stream that was signed with a different key. Uninstall that old copy once, then install this one. Login on that phone starts again. After this version is on the phone, later updates can install on top of it.
+
+## How you get in
+
+The first screen asks for the API ID and API hash from [my.telegram.org](https://my.telegram.org). Those two values tell Telegram which app is connecting. They stay on the phone.
+
+The next screen asks for the mobile number. Telegram then sends the login code, and a cloud password if the account has one. The same path is the normal TDLib login: phone, code, password.
+
+Both of those screens carry the line “Develop By Syotyojit Dev Nath Ovi” at the bottom.
+
+## What you can do with it
+
+**My Channels** is the home list. It can be a list or a grid, and you can filter it on the phone. Press and hold a channel for Open, channel info, Copy link when the channel is public, or Hide. Hide is stored only on this phone. The app does not leave the channel on Telegram.
+
+**Open Link** is a single field. Paste `@name`, a `t.me` link, or an invite link and search. If you are not already a member, the app does not join that chat for you.
+
+Inside a channel, video and photos are separate pages. You can search captions. Video plays through a player that asks Telegram only for the bytes it needs, with a small prefetch, so a long video is not downloaded in full just to start. Position is remembered. You can change speed, double-tap to jump 10 seconds, pause, and seek. Swipe up for the next item and down for the previous one. A sideways drag still seeks. Photos sit on a pager and can be zoomed. Turning the phone cycles landscape, portrait, then whatever the sensor wants.
+
+**Settings** holds the rest.
+
+- The account block comes from Telegram. Empty fields are left out. Nothing is invented.
+- Cache has a cap, and clearing it does not log you out.
+- Hidden channels are kept per account.
+- PIN is optional, 4 to 8 digits, confirmed when you set it. It is stored as a salted hash, not as the digits themselves. Five wrong tries, then a short wait. The device password can reset it.
+- Fingerprint is offered only if the phone has it set up. It falls back to the PIN. Turning fingerprint on does not turn the PIN on by itself.
+- Background Security is off until you enable it. When the app is paused it covers the screen so the recent-apps snapshot is not your video. Playback and downloads keep going. Screenshots still work while the app is open.
+- If a lock is on, the app asks for it again after it has been in the background for about 30 seconds.
+- Theme follows dark, light, or the system. Colours, tag size, preview size, crop, and list or grid can be changed, then reset.
+- Downloads use a folder you pick. If that is not available, they go to Movies or Pictures under TalegramStream, or into the app's own storage. You see progress, and you can cancel or retry. The app does not ask for broad storage permission.
+- Logout signs out of Telegram and leaves the theme and customise choices alone.
+
+## Updates
+
+Settings can look for a newer version on its own. It asks this repository's GitHub releases first. If GitHub answers with a 403, it tries a second server, so one blocked check is not the end of it. A newer release can be installed from that screen.
+
+The check only looks at Talegram Stream. It does not list releases from other repositories.
+
+## Who made it
 
 Developed by **Syotyojit Dev Nath Ovi**.
 
-Built with help from Grok, ChatGPT, and Claude. The app connects to Telegram through [TDLib](https://github.com/tdlib/td). Thank you to Telegram, and to the people who maintain TDLib. This is not an official Telegram app.
+The unlock screen says “Develop By Syotyojit Dev Nath Ovi”. App info says “Developed By Syotyojit Dev Nath Ovi”, then “With help from Grok AI, ChatGPT & Claude”, then the GitHub profile.
+
+Grok, ChatGPT, and Claude helped write the project. That is a thank-you, not shared ownership. Telegram and the people who maintain TDLib made the service and the library this app is built on. Thank you to them as well.
+
+## What it does not do
+
+- It is not an official Telegram client, and it does not use Telegram's logo.
+- It does not replace the normal Telegram app. Chats, groups that are not channels, and calls are not the point of this one.
+- It does not join a channel for you when you only paste a link.
+- It does not upload your channel list anywhere else. Hidden channels stay on the device.
+- It runs on arm64 phones only. Android 8 is the oldest version it supports.
 
 ## License
 
 Copyright (c) 2026 Syotyojit Dev Nath Ovi. All rights reserved.
 
-You can read this public repository. You may not copy it, change it, share it, or sell it. Telegram's servers and TDLib stay under Telegram's own terms. The full notice is in [LICENSE](LICENSE).
+This repository is public so the source can be read. Reading it is not permission to copy the code, change it, ship it, or sell it. TDLib stays under the Boost Software License. AndroidX, Jetpack Compose, Media3, and Kotlin stay under the Apache License. Using the app also means following the [Telegram API terms](https://core.telegram.org/api/terms).
+
+The full notice is in [LICENSE](LICENSE). A shorter feature list is in [FEATURES.md](FEATURES.md).
+
 
 <details>
 <summary>Build and CI notes</summary>
