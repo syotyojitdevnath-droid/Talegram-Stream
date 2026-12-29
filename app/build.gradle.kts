@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val keystorePropertiesFile = rootProject.file("signing/keystore.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
 android {
@@ -26,12 +34,6 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     packaging { jniLibs { useLegacyPackaging = true } }
-
-    val keystorePropertiesFile = rootProject.file("signing/keystore.properties")
-    val keystoreProperties = java.util.Properties()
-    if (keystorePropertiesFile.exists()) {
-        keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
-    }
 
     signingConfigs {
         create("stable") {
@@ -61,12 +63,10 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
-                signingConfigs.getByName("release")
+            if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
             } else if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("stable")
-            } else {
-                null
+                signingConfig = signingConfigs.getByName("stable")
             }
         }
     }
