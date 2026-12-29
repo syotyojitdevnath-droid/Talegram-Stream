@@ -1,0 +1,23 @@
+Copyright (c) 2026 Syotyojit Dev Nath Ovi
+
+All rights reserved.
+
+This repository is public so that the source can be viewed. Viewing it here
+does not grant any other right.
+
+You may not copy, modify, merge, publish, distribute, sublicense, sell, or
+use this software, in whole or in part, to build another product or service.
+
+Third-party components included with or used by this project stay under their
+own licenses. Those licenses are not changed by this notice. In particular:
+
+- TDLib (libtdjni) is under the Boost Software License 1.0.
+- AndroidX, Jetpack Compose, Media3, and kotlinx-coroutines are under the
+  Apache License 2.0.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

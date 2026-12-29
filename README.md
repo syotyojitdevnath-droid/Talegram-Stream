@@ -1,5 +1,8 @@
 # Talegram Stream
 
+Copyright (c) 2026 Syotyojit Dev Nath Ovi. All rights reserved.
+This public repository may be viewed. The code may not be copied, modified, redistributed, or sold. See [LICENSE](LICENSE).
+
 Android app (package `com.dream.app`, version **1.0.0** / versionCode **3**) that streams channel video and photos through TDLib. The visible name is Talegram Stream. The Gradle project name stays `Dream` so the existing CI identity checks still match.
 
 The interactive preview in this workspace is a **layout review with sample channels**. It is not connected to Telegram. The installable app is the Android project in this tree. No APK was produced here: this machine has no Android SDK, NDK, or Gradle wrapper run.
