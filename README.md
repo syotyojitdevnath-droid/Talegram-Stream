@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/download.jpg" alt="" width="92">
-</p>
-
 <h1 align="center">Talegram Stream</h1>
 
 <p align="center">
