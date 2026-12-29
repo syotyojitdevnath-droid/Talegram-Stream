@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Talegram Stream logo" width="132">
+</p>
+
 <h1 align="center">Talegram Stream</h1>
 
 <p align="center">
