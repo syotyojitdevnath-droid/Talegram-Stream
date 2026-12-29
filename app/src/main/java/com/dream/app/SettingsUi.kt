@@ -767,7 +767,8 @@ private fun DownloadsPage(onBack: () -> Unit) {
 private fun updateError(e: Exception): String = when ((e as? UpdateException)?.code) {
     "not_found" -> "No Talegram Stream release has been published yet."
     "no_tag" -> "The latest release has no version tag."
-    "server" -> "GitHub did not answer. Try again in a moment."
+    "forbidden" -> "Both update servers refused the check. Try again in a moment."
+    "server" -> "Both update servers failed. Try again in a moment."
     else -> "Could not check for updates."
 }
 
@@ -898,7 +899,7 @@ private fun UpdatesPage(onBack: () -> Unit) {
                 Text(UPDATE_REPO, color = pal.text, modifier = Modifier.padding(start = 8.dp))
             }
             Text(
-                "Update checks always use this official repository. It cannot be changed.",
+                "Checks this repository first. If GitHub answers 403, a second server is used. The source cannot be changed.",
                 color = pal.secondary,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 6.dp)

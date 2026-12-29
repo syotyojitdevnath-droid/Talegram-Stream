@@ -20,11 +20,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -37,8 +42,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -77,11 +85,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,9 +105,32 @@ fun DreamRoot() {
     when (val a = auth) {
         AuthUi.Starting -> Center(APP_NAME)
         AuthUi.NeedCredentials -> CredsScreen()
-        AuthUi.NeedPhone -> SingleField("Phone number", "+8801XXXXXXXXX", "Send code", KeyboardType.Phone, false) { Td.submitPhone(it) }
-        AuthUi.NeedCode -> SingleField("Login code", "Code sent by Telegram", "Continue", KeyboardType.Number, false) { Td.submitCode(it) }
-        AuthUi.NeedPassword -> SingleField("Two-step password", "Password", "Continue", KeyboardType.Password, true) { Td.submitPassword(it) }
+        AuthUi.NeedPhone -> SingleField(
+            "Phone number",
+            "+8801XXXXXXXXX",
+            "Send code",
+            KeyboardType.Phone,
+            false,
+            subtitle = "Enter the mobile number on your Telegram account. Include the country code.",
+            showCredit = true,
+            leading = Icons.Filled.Phone
+        ) { Td.submitPhone(it) }
+        AuthUi.NeedCode -> SingleField(
+            "Login code",
+            "Code sent by Telegram",
+            "Continue",
+            KeyboardType.Number,
+            false,
+            subtitle = "Telegram sent a code to your app or by SMS."
+        ) { Td.submitCode(it) }
+        AuthUi.NeedPassword -> SingleField(
+            "Two-step password",
+            "Password",
+            "Continue",
+            KeyboardType.Password,
+            true,
+            subtitle = "This account has an extra cloud password."
+        ) { Td.submitPassword(it) }
         AuthUi.Ready -> {
             MainShell()
             UpdateOfferDialog()
@@ -115,40 +148,95 @@ fun Center(text: String) {
 }
 
 @Composable
+private fun AuthFrame(
+    title: String,
+    subtitle: String,
+    showCredit: Boolean,
+    body: @Composable ColumnScope.() -> Unit
+) {
+    val pal = LocalPalette.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(pal.background, pal.primary.copy(alpha = 0.12f), pal.background)
+                )
+            )
+            .imePadding()
+            .navigationBarsPadding()
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp)
+                .padding(top = 28.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Mark()
+            Spacer(Modifier.height(14.dp))
+            Text(APP_NAME, color = pal.text, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.fillMaxWidth().glass().padding(horizontal = 18.dp, vertical = 20.dp)) {
+                Text(title, color = pal.text, style = MaterialTheme.typography.headlineSmall)
+                Text(subtitle, color = pal.secondary, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
+                body()
+            }
+        }
+        if (showCredit) {
+            Text(
+                CREDIT_SHORT,
+                color = pal.secondary,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+        }
+    }
+}
+
+@Composable
 fun CredsScreen() {
     val pal = LocalPalette.current
     var id by remember { mutableStateOf("") }
     var hash by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(pal.background).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Telegram API", color = pal.text, style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Get api_id and api_hash from my.telegram.org. They stay encrypted on this phone.",
-            color = pal.secondary,
-            modifier = Modifier.padding(vertical = 8.dp)
-        )
-        RoundField(id, { id = it.filter { c -> c.isDigit() } }, "api_id", KeyboardType.Number)
-        Spacer(Modifier.height(8.dp))
-        RoundField(hash, { hash = it.trim() }, "api_hash", KeyboardType.Ascii)
+    val err by Td.error.collectAsState()
+    AuthFrame(
+        title = "Telegram API",
+        subtitle = "Get api_id and api_hash from my.telegram.org. They stay encrypted on this phone.",
+        showCredit = true
+    ) {
+        RoundField(id, { id = it.filter { c -> c.isDigit() } }, "api_id", KeyboardType.Number, leading = Icons.Filled.Key)
+        Spacer(Modifier.height(12.dp))
+        RoundField(hash, { hash = it.trim() }, "api_hash", KeyboardType.Ascii, leading = Icons.Filled.Lock)
         Button(
             onClick = { id.toIntOrNull()?.let { Td.saveCredentials(it, hash) } },
             enabled = id.isNotEmpty() && hash.length >= 16,
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(26.dp)
-        ) { Text("Save") }
-        val err by Td.error.collectAsState()
+        ) { Text("Continue") }
         if (err.isNotEmpty()) Text(err, color = pal.accent, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
 @Composable
-fun SingleField(title: String, label: String, button: String, kb: KeyboardType, secret: Boolean, onSubmit: (String) -> Unit) {
+fun SingleField(
+    title: String,
+    label: String,
+    button: String,
+    kb: KeyboardType,
+    secret: Boolean,
+    subtitle: String = "",
+    showCredit: Boolean = false,
+    leading: ImageVector? = null,
+    onSubmit: (String) -> Unit
+) {
     val pal = LocalPalette.current
     var v by remember { mutableStateOf("") }
     val err by Td.error.collectAsState()
-    Column(Modifier.fillMaxSize().background(pal.background).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text(title, color = pal.text, style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(12.dp))
-        RoundField(v, { v = it }, label, kb, secret)
+    AuthFrame(title = title, subtitle = subtitle, showCredit = showCredit) {
+        RoundField(v, { v = it }, label, kb, secret, leading = leading)
         Button(
             onClick = { onSubmit(v) },
             enabled = v.isNotBlank(),
